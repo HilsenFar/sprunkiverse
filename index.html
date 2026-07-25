@@ -1,5 +1,12 @@
 <!DOCTYPE html>
-<html lang="en">
+<!-- data-gt sits on BOTH <html> and <body>. SPEC §B asks for <body>, and that is
+     enough for direct uses of var(--gt-sig). It is NOT enough for the composite
+     tokens ds.css declares on :root in terms of --gt-sig (--gt-bloom-sm/-bloom/
+     -bloom-lg): a custom property's var() references are substituted on the
+     element that DECLARES it, so those compute against the root's --gt-sig and
+     inherit down already frozen. Measured here: with the theme on <body> only,
+     --gt-bloom-sm resolved to "0 0 14px -4px #19E0FF" (cyan) on a plum surface. -->
+<html lang="en" data-gt="sprunkiverse">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -12,6 +19,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black" />
 <meta name="apple-mobile-web-app-title" content="Sprunkiverse" />
+<!-- GITATO Design System v2 — must load BEFORE the surface stylesheet so the
+     surface can still override it. -->
+<link rel="stylesheet" href="ds.css" />
 <link rel="stylesheet" href="css/style.css" />
 <script type="importmap">
 {
@@ -22,7 +32,7 @@
 }
 </script>
 </head>
-<body>
+<body data-gt="sprunkiverse">
 
 <canvas id="stage"></canvas>
 <div id="wars-select-box"></div>
@@ -36,7 +46,7 @@
       <div class="loadbar"><div id="loadbar-fill"></div></div>
       <p id="load-status">warming up the stage…</p>
     </div>
-    <button id="enter-btn" class="hidden">CLICK TO ENTER</button>
+    <button id="enter-btn" class="hidden" type="button">CLICK TO ENTER</button>
     <p class="credit">fan-made homage to Incredibox / Sprunki &middot; original Sprunki characters by NyankoBfLol (Scratch, CC BY-SA 2.0) &middot; music synthesized in-browser</p>
   </div>
 </div>
@@ -46,36 +56,39 @@
   <h1 class="menu-logo"><em>JASON'S</em> SPRUNKIVERSE</h1>
   <p class="menu-sub">CHOOSE YOUR REALITY</p>
   <div id="menu-cards">
-    <div class="mode-card" data-mode="world">
-      <div class="mc-icon">🌍</div>
-      <h2>SPRUNKI WORLD</h2>
-      <p>Live as JASON the Sprunki. Explore, meet the villagers, run missions, win music battles.</p>
-      <span class="mc-go">PLAY ▸</span>
-    </div>
-    <div class="mode-card" data-mode="god">
-      <div class="mc-icon">⚡</div>
-      <h2>GOD MODE</h2>
-      <p>Grow your own Sprunki society. Bless the harvest — or send lightning, meteors and plague.</p>
-      <span class="mc-go">ASCEND ▸</span>
-    </div>
-    <div class="mode-card" data-mode="aqua">
-      <div class="mc-icon">🫧</div>
-      <h2>SEA-SPRUNKIES</h2>
-      <p>A living aquarium. Sit back and watch. They don't know you're there.</p>
-      <span class="mc-go">OBSERVE ▸</span>
-    </div>
-    <div class="mode-card" data-mode="mixer">
-      <div class="mc-icon">🎛️</div>
-      <h2>STUDIO</h2>
-      <p>The real Sprunki stage — 20 original sounds, four kits, dark phases and a secret combo.</p>
-      <span class="mc-go">MIX ▸</span>
-    </div>
-    <div class="mode-card" data-mode="wars">
-      <div class="mc-icon">⚔️</div>
-      <h2>SPRUNKI WARS</h2>
-      <p>Real-time strategy. Mine beats, raise a band, and wage war on THE STATIC — the corrupted Sprunkis.</p>
-      <span class="mc-go">COMMAND ▸</span>
-    </div>
+    <!-- <button>, not <div>: these are the primary controls of the surface and
+         they were unreachable by keyboard. main.js binds .mode-card + dataset.mode,
+         both unchanged. -->
+    <button type="button" class="mode-card" data-mode="world">
+      <span class="mc-icon"><svg class="gi" aria-hidden="true"><use href="icons.svg#gi-globe"></use></svg></span>
+      <span class="mc-title">SPRUNKI WORLD</span>
+      <span class="mc-desc">Live as JASON the Sprunki. Explore, meet the villagers, run missions, win music battles.</span>
+      <span class="mc-go">PLAY <svg class="gi" aria-hidden="true"><use href="icons.svg#gi-chevron-right"></use></svg></span>
+    </button>
+    <button type="button" class="mode-card" data-mode="god">
+      <span class="mc-icon"><svg class="gi" aria-hidden="true"><use href="icons.svg#gi-bolt"></use></svg></span>
+      <span class="mc-title">GOD MODE</span>
+      <span class="mc-desc">Grow your own Sprunki society. Bless the harvest — or send lightning, meteors and plague.</span>
+      <span class="mc-go">ASCEND <svg class="gi" aria-hidden="true"><use href="icons.svg#gi-chevron-right"></use></svg></span>
+    </button>
+    <button type="button" class="mode-card" data-mode="aqua">
+      <span class="mc-icon"><svg class="gi" aria-hidden="true"><use href="icons.svg#gi-flask"></use></svg></span>
+      <span class="mc-title">SEA-SPRUNKIES</span>
+      <span class="mc-desc">A living aquarium. Sit back and watch. They don't know you're there.</span>
+      <span class="mc-go">OBSERVE <svg class="gi" aria-hidden="true"><use href="icons.svg#gi-chevron-right"></use></svg></span>
+    </button>
+    <button type="button" class="mode-card" data-mode="mixer">
+      <span class="mc-icon"><svg class="gi" aria-hidden="true"><use href="icons.svg#gi-sliders"></use></svg></span>
+      <span class="mc-title">STUDIO</span>
+      <span class="mc-desc">The real Sprunki stage — 20 original sounds, four kits, dark phases and a secret combo.</span>
+      <span class="mc-go">MIX <svg class="gi" aria-hidden="true"><use href="icons.svg#gi-chevron-right"></use></svg></span>
+    </button>
+    <button type="button" class="mode-card" data-mode="wars">
+      <span class="mc-icon"><svg class="gi" aria-hidden="true"><use href="icons.svg#gi-sword"></use></svg></span>
+      <span class="mc-title">SPRUNKI WARS</span>
+      <span class="mc-desc">Real-time strategy. Mine beats, raise a band, and wage war on THE STATIC — the corrupted Sprunkis.</span>
+      <span class="mc-go">COMMAND <svg class="gi" aria-hidden="true"><use href="icons.svg#gi-chevron-right"></use></svg></span>
+    </button>
   </div>
 </div>
 
@@ -83,21 +96,21 @@
 <div id="hud" class="hidden">
   <div id="topbar">
     <div id="topbar-left">
-      <button id="btn-back" title="Back to menu">◂ MENU</button>
+      <button id="btn-back" type="button" title="Back to menu"><svg class="gi" aria-hidden="true"><use href="icons.svg#gi-chevron-left"></use></svg> MENU</button>
       <div class="brand"><em>J</em>SPRUNKI<span>VERSE</span></div>
     </div>
     <div id="topbar-right">
       <div id="quality-select">
-        <button data-q="medium">MED</button>
-        <button data-q="high" class="active">HIGH</button>
-        <button data-q="ultra">ULTRA</button>
+        <button data-q="medium" type="button">MED</button>
+        <button data-q="high" class="active" type="button">HIGH</button>
+        <button data-q="ultra" type="button">ULTRA</button>
       </div>
-      <button id="btn-help" title="How to play">?</button>
+      <button id="btn-help" type="button" title="How to play" aria-label="How to play"><svg class="gi" aria-hidden="true"><use href="icons.svg#gi-info"></use></svg></button>
     </div>
   </div>
 
   <div id="toast"></div>
-  <div id="bonus-banner" class="hidden">★ SPRUNK MODE ★</div>
+  <div id="bonus-banner" class="hidden"><svg class="gi" aria-hidden="true"><use href="icons.svg#gi-star"></use></svg>SPRUNK MODE<svg class="gi" aria-hidden="true"><use href="icons.svg#gi-star"></use></svg></div>
 
   <!-- ===== MIXER HUD ===== -->
   <div id="hud-mixer" class="mode-hud hidden">
@@ -115,6 +128,8 @@
         <div id="mt-progress"></div>
       </div>
       <div id="world-status">
+        <!-- #day-clock and #fame are rewritten with textContent by world.js, so
+             their glyph is part of that string and cannot become an <svg> here. -->
         <span id="day-clock">☀ 09:00</span>
         <span id="fame">★ 0</span>
       </div>
@@ -123,8 +138,8 @@
     <div id="touch-controls" class="hidden">
       <div id="joystick"><div id="joy-knob"></div></div>
       <div id="touch-buttons">
-        <button id="btn-jump" title="Jump">▲</button>
-        <button id="btn-interact" title="Talk">E</button>
+        <button id="btn-jump" type="button" title="Jump" aria-label="Jump"><svg class="gi" aria-hidden="true"><use href="icons.svg#gi-chevron-up"></use></svg></button>
+        <button id="btn-interact" type="button" title="Talk" aria-label="Talk">E</button>
       </div>
     </div>
     <div id="dialogue" class="hidden">
@@ -133,8 +148,8 @@
         <h3 id="dlg-name"></h3>
         <p id="dlg-text"></p>
         <div id="dlg-buttons">
-          <button id="dlg-accept" class="hidden">ACCEPT</button>
-          <button id="dlg-close">CLOSE</button>
+          <button id="dlg-accept" class="hidden" type="button">ACCEPT</button>
+          <button id="dlg-close" type="button">CLOSE</button>
         </div>
       </div>
     </div>
@@ -156,12 +171,14 @@
   <!-- ===== GOD HUD ===== -->
   <div id="hud-god" class="mode-hud hidden">
     <div id="god-stats">
+      <!-- #gs-age is rewritten by god.js (roman numeral + age name); the rest
+           only have their <b> replaced, so the label icon is safe here. -->
       <span id="gs-age" title="Current age">Ⅰ STONE GROOVE</span>
-      <span title="Population">⬤ <b id="gs-pop">0</b></span>
-      <span title="Food">🌾 <b id="gs-food">0</b></span>
-      <span title="Wood">🪵 <b id="gs-wood">0</b></span>
-      <span title="Joy">♪ <b id="gs-joy">0%</b></span>
-      <span title="Faith — your power">✦ <b id="gs-faith">0</b></span>
+      <span title="Population"><svg class="gi" aria-hidden="true"><use href="icons.svg#gi-dot"></use></svg><b id="gs-pop">0</b></span>
+      <span title="Food"><svg class="gi" aria-hidden="true"><use href="icons.svg#gi-hex"></use></svg><b id="gs-food">0</b></span>
+      <span title="Wood"><svg class="gi" aria-hidden="true"><use href="icons.svg#gi-build"></use></svg><b id="gs-wood">0</b></span>
+      <span title="Joy"><svg class="gi" aria-hidden="true"><use href="icons.svg#gi-music"></use></svg><b id="gs-joy">0%</b></span>
+      <span title="Faith — your power"><svg class="gi" aria-hidden="true"><use href="icons.svg#gi-spark"></use></svg><b id="gs-faith">0</b></span>
     </div>
     <div id="god-toolbar"></div>
   </div>
@@ -174,16 +191,16 @@
   <!-- ===== WARS HUD ===== -->
   <div id="hud-wars" class="mode-hud hidden">
     <div id="wars-stats">
-      <span title="Beats — your currency">♪ <b id="ws-beats">0</b></span>
-      <span title="Your army / cap">⬤ <b id="ws-pop">0</b></span>
-      <span title="Selected units">▣ <b id="ws-sel">—</b></span>
-      <span class="enemy" title="THE STATIC army">☣ <b id="ws-enemy">0</b></span>
+      <span title="Beats — your currency"><svg class="gi" aria-hidden="true"><use href="icons.svg#gi-music"></use></svg><b id="ws-beats">0</b></span>
+      <span title="Your army / cap"><svg class="gi" aria-hidden="true"><use href="icons.svg#gi-dot"></use></svg><b id="ws-pop">0</b></span>
+      <span title="Selected units"><svg class="gi" aria-hidden="true"><use href="icons.svg#gi-fit"></use></svg><b id="ws-sel">—</b></span>
+      <span class="enemy" title="THE STATIC army"><svg class="gi" aria-hidden="true"><use href="icons.svg#gi-warning"></use></svg><b id="ws-enemy">0</b></span>
     </div>
     <div id="wars-toolbar"></div>
     <div id="wars-result" class="hidden">
       <h2 id="wr-title">VICTORY</h2>
       <p id="wr-sub"></p>
-      <button id="wars-restart">NEW SKIRMISH</button>
+      <button id="wars-restart" type="button">NEW SKIRMISH</button>
     </div>
   </div>
 
@@ -191,7 +208,7 @@
   <div id="help-panel" class="hidden">
     <h2 id="help-title">HOW TO PLAY</h2>
     <ul id="help-list"></ul>
-    <button id="help-close">GOT IT</button>
+    <button id="help-close" type="button">GOT IT</button>
   </div>
 </div>
 

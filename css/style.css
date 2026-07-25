@@ -1,13 +1,32 @@
-/* ================= JASON'S SPRUNKIVERSE — UI ================= */
+/* ================= JASON'S SPRUNKIVERSE — UI =================
+   Built on the GITATO Design System v2. ds.css is linked before this file and
+   owns the substrate, the ink ramp, the signal colours, type, space, radius,
+   elevation, motion curves and the focus ring. Theme: [data-gt="sprunkiverse"]
+   → --gt-sig = plum, --gt-sig-2 = gold.
 
-:root {
-  --ink: #eef0ff;
-  --dim: #8b90b3;
-  --panel: rgba(10, 12, 24, 0.72);
-  --line: rgba(140, 150, 255, 0.18);
-  --glow: #7c6cff;
-  --accent: #ff4d6d;
-  --gold: #ffd76e;
+   What used to live here was a near-duplicate of the hub's :root with drift
+   (--panel .72 vs .70, --line .18 vs .16, hover shadow 24/60/-18 vs 30/70/-20).
+   That block is gone; everything below reaches for a --gt-* token instead.
+
+   Two deliberate deviations from ds.css, both because this surface is a live
+   full-screen WebGL canvas:
+     · HUD plates are opaque (--gt-hud) and carry no backdrop-filter — a
+       translucent panel over a canvas has no contrast guarantee, and the blur
+       is paid every frame.
+     · The touch joystick keeps its translucency: you have to see the ground
+       through the thing your thumb is standing on.
+   ============================================================ */
+
+/* External <use> clones the symbol but does not always carry the sprite's own
+   stylesheet with it. These are inherited properties, so they reach the cloned
+   shapes and lose to icons.svg's own rules when those do apply — a floor, not
+   an override. */
+.gi {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -15,9 +34,10 @@
 html, body {
   width: 100%; height: 100%;
   overflow: hidden;
-  background: #05060d;
-  font-family: "Segoe UI", system-ui, sans-serif;
-  color: var(--ink);
+  background: var(--gt-void);
+  font-family: var(--gt-font-body);
+  font-size: var(--gt-t-base);
+  color: var(--gt-ink-1);
   user-select: none;
   -webkit-user-select: none;
   touch-action: manipulation;   /* no double-tap zoom on fast taps (mute/remove) */
@@ -34,6 +54,10 @@ html, body {
 
 .hidden { display: none !important; }
 
+/* Focus lives at the BOTTOM of this file — every :focus-visible rule has to win
+   over the :hover rule of the same component, and those are equal-specificity,
+   so source order is what decides it. */
+
 /* ================= OVERLAY / TITLE ================= */
 
 #overlay {
@@ -41,106 +65,123 @@ html, body {
   z-index: 50;
   display: flex; align-items: center; justify-content: center;
   background:
-    radial-gradient(1200px 600px at 50% 110%, rgba(124, 108, 255, 0.22), transparent 60%),
-    radial-gradient(900px 500px at 50% -10%, rgba(255, 77, 109, 0.12), transparent 60%),
-    #05060d;
-  transition: opacity 1.1s ease;
+    radial-gradient(1200px 600px at 50% 110%, rgba(180, 77, 255, 0.20), transparent 60%),
+    radial-gradient(900px 500px at 50% -10%, rgba(245, 196, 81, 0.08), transparent 60%),
+    var(--gt-sub-0);
+  /* Long on purpose: it covers audio init, not a UI state change. */
+  transition: opacity 1.1s var(--gt-ease-in);
 }
 #overlay.fade { opacity: 0; pointer-events: none; }
 
-.title-wrap { text-align: center; padding: 24px; }
+.title-wrap { text-align: center; padding: var(--gt-s-5); }
 
+/* One typeface, one treatment, one light source. The old logo built three
+   separate background-clip gradients and three drop-shadows in a single
+   heading — and asked for none of it in a webfont. ds.css loads Orbitron, so
+   the mark now actually reaches the screen. */
 .logo {
-  font-size: clamp(44px, 9vw, 110px);
+  font-family: var(--gt-font-logo);
+  font-size: var(--gt-t-4xl);
   font-weight: 900;
-  letter-spacing: 0.06em;
-  line-height: 0.9;
-  background: linear-gradient(180deg, #ffffff 20%, #a9b0ff 55%, #6e5cff 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 0 28px rgba(124, 108, 255, 0.55));
+  letter-spacing: var(--gt-track-logo);
+  line-height: var(--gt-lh-tight);
+  color: var(--gt-ink-1);
+  filter: drop-shadow(0 0 30px rgba(180, 77, 255, 0.35));
 }
 .logo em {
   display: block;
   font-style: normal;
   font-size: 0.28em;
-  letter-spacing: 0.7em;
-  margin-bottom: 10px;
-  background: linear-gradient(180deg, #ffe9a8, var(--gold));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 0 18px rgba(255, 215, 110, 0.55));
+  letter-spacing: var(--gt-track-tag);
+  margin-bottom: var(--gt-s-3);
+  color: var(--gt-sig-2-ink);
 }
 .logo span {
   display: block;
   font-size: 0.42em;
-  letter-spacing: 0.55em;
-  margin-top: 6px;
-  background: linear-gradient(180deg, #ff8fa5, #ff4d6d);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 0 18px rgba(255, 77, 109, 0.6));
+  letter-spacing: var(--gt-track-tag);
+  margin-top: var(--gt-s-1);
+  color: var(--gt-sig-ink);
 }
 .tagline {
-  margin-top: 18px;
-  color: var(--dim);
-  letter-spacing: 0.35em;
-  font-size: 11px;
+  margin-top: var(--gt-s-4);
+  font-family: var(--gt-font-ui);
+  font-size: var(--gt-t-xs);
+  font-weight: 600;
+  letter-spacing: var(--gt-track-tag);
+  color: var(--gt-ink-3);
 }
 
-#loading-block { margin-top: 42px; }
+#loading-block { margin-top: var(--gt-s-7); }
 .loadbar {
   width: min(420px, 72vw);
   height: 6px;
   margin: 0 auto;
-  border-radius: 3px;
-  background: rgba(255, 255, 255, 0.08);
+  border-radius: var(--gt-r-1);
+  background: var(--gt-void);
+  border: 1px solid var(--gt-edge-hair);
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.8);
   overflow: hidden;
 }
 #loadbar-fill {
   width: 0%;
   height: 100%;
-  border-radius: 3px;
-  background: linear-gradient(90deg, #6e5cff, #ff4d6d);
-  box-shadow: 0 0 14px rgba(124, 108, 255, 0.8);
-  transition: width 0.25s ease;
+  border-radius: var(--gt-r-1);
+  background: var(--gt-sig);
+  box-shadow: 0 0 14px -2px var(--gt-sig);
+  transition: width var(--gt-d-3) var(--gt-ease-out);
 }
 #load-status {
-  margin-top: 14px;
-  font-size: 12px;
-  letter-spacing: 0.2em;
-  color: var(--dim);
+  margin-top: var(--gt-s-3);
+  font-family: var(--gt-font-ui);
+  font-size: var(--gt-t-xs);
+  letter-spacing: var(--gt-track-label);
+  color: var(--gt-ink-3);
   text-transform: uppercase;
 }
 
+/* Emissive plate — lit face, dark stencil ink. The pulse is a brightness
+   filter, not a box-shadow, so :focus-visible can still own the box-shadow. */
 #enter-btn {
-  margin-top: 42px;
-  padding: 16px 54px;
-  font-size: 16px;
-  font-weight: 800;
-  letter-spacing: 0.35em;
-  color: #fff;
-  background: linear-gradient(135deg, #6e5cff, #b44dff);
-  border: none;
-  border-radius: 999px;
+  margin-top: var(--gt-s-7);
+  padding: 15px 46px;
+  font-family: var(--gt-font-ui);
+  font-size: var(--gt-t-md);
+  font-weight: 700;
+  letter-spacing: var(--gt-track-btn);
+  text-transform: uppercase;
+  color: var(--gt-ink-on-lit);
+  background: var(--gt-sig);
+  border: 0;
+  border-radius: var(--gt-r-2);
+  clip-path: polygon(var(--gt-r-cut) 0, 100% 0,
+                     100% calc(100% - var(--gt-r-cut)),
+                     calc(100% - var(--gt-r-cut)) 100%,
+                     0 100%, 0 var(--gt-r-cut));
   cursor: pointer;
-  box-shadow: 0 0 32px rgba(124, 108, 255, 0.6), inset 0 0 12px rgba(255, 255, 255, 0.25);
-  animation: pulse 1.8s ease-in-out infinite;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.3),
+    0 0 0 1px var(--gt-sig-dk),
+    0 2px 4px rgba(0, 0, 0, 0.7),
+    var(--gt-bloom);
+  animation: enter-pulse 2.2s var(--gt-ease-soft) infinite;
+  transition: filter var(--gt-d-2) var(--gt-ease-out),
+              transform var(--gt-d-1) var(--gt-ease-snap);
 }
-#enter-btn:hover { transform: scale(1.05); }
-@keyframes pulse {
-  0%, 100% { box-shadow: 0 0 24px rgba(124, 108, 255, 0.45), inset 0 0 12px rgba(255,255,255,0.2); }
-  50%      { box-shadow: 0 0 52px rgba(124, 108, 255, 0.95), inset 0 0 16px rgba(255,255,255,0.35); }
+#enter-btn:hover  { filter: brightness(1.13) saturate(1.04); transform: translateY(-1px); }
+#enter-btn:active { filter: brightness(0.94); transform: translateY(1px); }
+@keyframes enter-pulse {
+  0%, 100% { filter: brightness(1); }
+  50%      { filter: brightness(1.14); }
 }
 
 .credit {
-  margin-top: 46px;
-  font-size: 11px;
-  color: #565b7d;
-  letter-spacing: 0.08em;
+  margin-top: var(--gt-s-7);
+  font-size: var(--gt-t-xs);
+  color: var(--gt-ink-3);
+  letter-spacing: 0.06em;
+  line-height: var(--gt-lh-body);
 }
 
 /* ================= MAIN MENU ================= */
@@ -151,76 +192,110 @@ html, body {
   display: flex; flex-direction: column;
   align-items: center;
   justify-content: flex-start;
-  gap: 10px;
-  padding: 30px;
-  overflow-y: auto;             /* phones: all four mode cards must be reachable */
+  gap: var(--gt-s-2);
+  padding: var(--gt-s-6);
+  overflow-y: auto;             /* phones: all five mode cards must be reachable */
+  /* A heavy scrim instead of a light one + blur: over a live canvas the blur
+     costs a frame each frame and buys no contrast guarantee. */
   background:
-    radial-gradient(1100px 550px at 50% 115%, rgba(124, 108, 255, 0.16), transparent 60%),
-    rgba(5, 6, 13, 0.55);
-  backdrop-filter: blur(3px);
+    radial-gradient(1100px 550px at 50% 115%, rgba(180, 77, 255, 0.15), transparent 60%),
+    rgba(6, 7, 10, 0.88);
 }
 @media (min-height: 720px) and (min-width: 900px) {
   #menu { justify-content: center; }
 }
 .menu-logo {
-  font-size: clamp(26px, 4.5vw, 46px);
+  font-family: var(--gt-font-logo);
+  font-size: var(--gt-t-2xl);
   font-weight: 900;
-  letter-spacing: 0.12em;
-  color: #dfe2ff;
-  text-shadow: 0 0 26px rgba(124, 108, 255, 0.7);
+  letter-spacing: var(--gt-track-logo);
+  line-height: var(--gt-lh-head);
+  text-align: center;
+  color: var(--gt-ink-1);
 }
-.menu-logo em {
-  font-style: normal;
-  color: var(--gold);
-  text-shadow: 0 0 20px rgba(255, 215, 110, 0.6);
-}
+.menu-logo em { font-style: normal; color: var(--gt-sig-2-ink); }
 .menu-sub {
-  font-size: 11px;
-  letter-spacing: 0.5em;
-  color: var(--dim);
-  margin-bottom: 26px;
+  font-family: var(--gt-font-ui);
+  font-size: var(--gt-t-xs);
+  font-weight: 600;
+  letter-spacing: var(--gt-track-tag);
+  color: var(--gt-ink-3);
+  margin-bottom: var(--gt-s-6);
 }
 #menu-cards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(210px, 240px));
-  gap: 18px;
+  gap: var(--gt-s-4);
   justify-content: center;
   width: min(1100px, 94vw);
 }
 .mode-card {
   position: relative;
-  padding: 26px 22px 22px;
-  border-radius: 18px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  backdrop-filter: blur(14px);
+  display: block;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  padding: var(--gt-s-5) var(--gt-s-5) var(--gt-s-4);
+  border-radius: var(--gt-r-3);
+  background: linear-gradient(180deg, var(--gt-pl-1), var(--gt-sub-1));
+  border: 1px solid var(--gt-edge-hair);
+  color: var(--gt-ink-1);
   cursor: pointer;
-  transition: transform .18s ease, border-color .18s, box-shadow .18s;
   overflow: hidden;
+  box-shadow: var(--gt-e-2);
+  transition: transform var(--gt-d-3) var(--gt-ease-out),
+              border-color var(--gt-d-3) var(--gt-ease-soft),
+              box-shadow var(--gt-d-3) var(--gt-ease-out);
 }
 .mode-card::before {
   content: "";
   position: absolute; inset: 0;
-  background: radial-gradient(240px 140px at 50% 0%, rgba(124,108,255,0.18), transparent 70%);
-  opacity: 0; transition: opacity .18s;
+  background: radial-gradient(240px 140px at 50% 0%, rgba(180, 77, 255, 0.16), transparent 70%);
+  opacity: 0; transition: opacity var(--gt-d-3) var(--gt-ease-soft);
+  pointer-events: none;
 }
 .mode-card:hover {
-  transform: translateY(-8px) scale(1.02);
-  border-color: rgba(140, 150, 255, 0.55);
-  box-shadow: 0 24px 60px -18px rgba(124, 108, 255, 0.55);
+  transform: translateY(-6px);
+  border-color: var(--gt-sig);
+  box-shadow: var(--gt-e-3), var(--gt-bloom-sm);
 }
-.mode-card:hover::before { opacity: 1; }
-.mc-icon { font-size: 40px; margin-bottom: 14px; filter: drop-shadow(0 0 14px rgba(124,108,255,.6)); }
-.mode-card h2 { font-size: 16px; letter-spacing: 0.18em; margin-bottom: 10px; color: #dfe2ff; }
-.mode-card p { font-size: 12px; line-height: 1.55; color: var(--dim); min-height: 58px; }
+.mode-card:hover::before,
+.mode-card:focus-visible::before { opacity: 1; }
+.mc-icon {
+  display: block;
+  font-size: var(--gt-t-2xl);
+  line-height: 1;
+  margin-bottom: var(--gt-s-3);
+  color: var(--gt-sig-ink);
+}
+.mc-icon .gi { width: 1em; height: 1em; vertical-align: 0; }
+.mc-title {
+  display: block;
+  font-family: var(--gt-font-ui);
+  font-size: var(--gt-t-md);
+  font-weight: 700;
+  letter-spacing: var(--gt-track-btn);
+  color: var(--gt-ink-1);
+  margin-bottom: var(--gt-s-2);
+}
+.mc-desc {
+  display: block;
+  font-family: var(--gt-font-body);
+  font-size: var(--gt-t-sm);
+  line-height: var(--gt-lh-body);
+  color: var(--gt-ink-2);
+  min-height: 58px;
+}
 .mc-go {
-  display: inline-block;
-  margin-top: 14px;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.25em;
-  color: var(--gold);
+  display: inline-flex; align-items: center; gap: 4px;
+  margin-top: var(--gt-s-3);
+  font-family: var(--gt-font-ui);
+  font-size: var(--gt-t-xs);
+  font-weight: 700;
+  letter-spacing: var(--gt-track-label);
+  color: var(--gt-sig-2-ink);
 }
+.mc-go .gi { width: 1em; height: 1em; vertical-align: 0; }
 
 /* ================= SHARED HUD ================= */
 
@@ -229,39 +304,62 @@ html, body {
 #topbar {
   position: absolute; top: 0; left: 0; right: 0;
   display: flex; align-items: center; justify-content: space-between;
-  padding: 12px 18px;
+  padding: var(--gt-s-3) var(--gt-s-4);
   pointer-events: none;
 }
-#topbar-left, #topbar-right { display: flex; gap: 12px; align-items: center; pointer-events: auto; }
+#topbar-left, #topbar-right { display: flex; gap: var(--gt-s-3); align-items: center; pointer-events: auto; }
 .brand {
-  font-weight: 900; font-size: 17px; letter-spacing: 0.1em;
-  color: #cfd2ff;
-  text-shadow: 0 0 18px rgba(124, 108, 255, 0.7);
+  font-family: var(--gt-font-logo);
+  font-weight: 800; font-size: var(--gt-t-sm);
+  letter-spacing: var(--gt-track-logo);
+  color: var(--gt-ink-1);
+  /* legibility over an arbitrary canvas frame — not a depth shadow */
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
 }
-.brand em { font-style: normal; color: var(--gold); }
-.brand span { color: var(--accent); }
+.brand em { font-style: normal; color: var(--gt-sig-2-ink); }
+.brand span { color: var(--gt-sig-ink); }
 
 #topbar button, #quality-select button {
-  background: var(--panel);
-  color: var(--dim);
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  background: linear-gradient(180deg, var(--gt-pl-2), var(--gt-pl-1));
+  color: var(--gt-ink-2);
+  border: 1px solid var(--gt-edge-bezel);
+  border-radius: var(--gt-r-2);
   padding: 7px 12px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
+  font-family: var(--gt-font-ui);
+  font-size: var(--gt-t-xs);
+  font-weight: 600;
+  letter-spacing: var(--gt-track-label);
   cursor: pointer;
-  backdrop-filter: blur(8px);
-  transition: color .15s, border-color .15s, box-shadow .15s;
+  box-shadow: var(--gt-e-1);
+  transition: background var(--gt-d-2) var(--gt-ease-soft),
+              color var(--gt-d-2) var(--gt-ease-soft),
+              border-color var(--gt-d-2) var(--gt-ease-soft),
+              box-shadow var(--gt-d-2) var(--gt-ease-soft);
 }
-#topbar button:hover { color: var(--ink); border-color: rgba(140,150,255,0.5); }
-#quality-select { display: flex; gap: 4px; }
+#topbar button .gi, #quality-select button .gi { width: 1.1em; height: 1.1em; vertical-align: 0; }
+#topbar button:hover, #quality-select button:hover {
+  background: linear-gradient(180deg, var(--gt-pl-3), var(--gt-pl-2));
+  color: var(--gt-ink-1);
+  border-color: var(--gt-sig);
+  box-shadow: var(--gt-e-1), var(--gt-bloom-sm);
+}
+#topbar button:active, #quality-select button:active { background: var(--gt-pl-4); }
+#quality-select { display: flex; gap: var(--gt-s-1); }
+/* Active is a LIT PLATE, not a tinted outline: fill-vs-outline is a second,
+   non-colour channel, and dark ink on the lit face is the only accessible
+   combination (white on a signal colour fails AA on every one of them). */
 #quality-select button.active {
-  color: #fff;
-  border-color: var(--glow);
-  box-shadow: 0 0 14px rgba(124, 108, 255, 0.45);
+  color: var(--gt-ink-on-lit);
+  background: var(--gt-sig);
+  border-color: var(--gt-sig-dk);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.3),
+    var(--gt-bloom-sm);
 }
-#btn-help { width: 34px; }
+#quality-select button.active:hover { color: var(--gt-ink-on-lit); filter: brightness(1.1); }
+#btn-help { width: 34px; padding: 7px; }
 
 /* ================= TOAST & BONUS ================= */
 
@@ -269,119 +367,149 @@ html, body {
   position: absolute;
   left: 50%; top: 70px;
   transform: translateX(-50%);
-  padding: 10px 22px;
-  border-radius: 999px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  backdrop-filter: blur(10px);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.18em;
+  padding: 9px 20px;
+  border-radius: var(--gt-r-pill);
+  background: var(--gt-hud);
+  border: 1px solid var(--gt-edge-bezel);
+  box-shadow: var(--gt-e-2);
+  font-family: var(--gt-font-ui);
+  font-size: var(--gt-t-xs);
+  font-weight: 600;
+  letter-spacing: var(--gt-track-label);
+  color: var(--gt-ink-1);
   opacity: 0;
-  transition: opacity .3s ease;
+  transition: opacity var(--gt-d-3) var(--gt-ease-out);
   pointer-events: none;
   z-index: 30;
   white-space: nowrap;
 }
 #toast.show { opacity: 1; }
 
+/* Was a five-stop rainbow with an infinite background-position slide. It is now
+   what the rest of the system calls a reward: a lit gold plate carrying dark
+   stencil text, one arrival animation, no loop. */
 #bonus-banner {
   position: absolute;
   left: 50%; top: 16%;
   transform: translateX(-50%);
-  font-size: clamp(28px, 6vw, 64px);
-  font-weight: 900;
-  letter-spacing: 0.22em;
-  background: linear-gradient(90deg, #ffd76e, #ff4d6d, #b44dff, #4dc9ff, #ffd76e);
-  background-size: 300% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 0 26px rgba(255, 200, 90, 0.75));
-  animation: bonus-slide 2.4s linear infinite, bonus-pop 0.5s ease;
+  display: flex; align-items: center; gap: var(--gt-s-3);
+  padding: 10px 26px;
+  font-family: var(--gt-font-ui);
+  font-size: var(--gt-t-2xl);
+  font-weight: 700;
+  letter-spacing: var(--gt-track-head);
+  text-transform: uppercase;
+  color: var(--gt-ink-on-lit);
+  background: var(--gt-sig-2);
+  border-radius: var(--gt-r-2);
+  clip-path: polygon(var(--gt-r-cut) 0, 100% 0,
+                     100% calc(100% - var(--gt-r-cut)),
+                     calc(100% - var(--gt-r-cut)) 100%,
+                     0 100%, 0 var(--gt-r-cut));
+  /* --gt-gold-dk is the bezel for --gt-sig-2 on this theme; ds.css ships no
+     --gt-sig-2-dk knob. */
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.3),
+    0 0 0 1px var(--gt-gold-dk),
+    0 2px 4px rgba(0, 0, 0, 0.7),
+    0 0 30px -6px var(--gt-sig-2),
+    0 0 84px -22px var(--gt-sig-2);
+  animation: bonus-pop 420ms var(--gt-ease-snap) both;
   pointer-events: none;
 }
-@keyframes bonus-slide { to { background-position: 300% 0; } }
+#bonus-banner .gi { width: 0.9em; height: 0.9em; vertical-align: 0; }
 @keyframes bonus-pop {
-  0% { transform: translateX(-50%) scale(0.2); opacity: 0; }
-  70% { transform: translateX(-50%) scale(1.15); opacity: 1; }
-  100% { transform: translateX(-50%) scale(1); }
+  0%   { transform: translateX(-50%) scale(0.88); opacity: 0; }
+  100% { transform: translateX(-50%) scale(1);    opacity: 1; }
 }
 
 /* ================= MIXER ROSTER ================= */
 
-#phase-select {
+#phase-select, #kit-select {
   position: absolute;
-  left: 50%; bottom: 184px;
+  left: 50%;
   transform: translateX(-50%);
   display: flex;
-  gap: 6px;
-  padding: 6px 10px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  backdrop-filter: blur(12px);
+  gap: var(--gt-s-1);
+  padding: 5px 8px;
+  background: var(--gt-hud);
+  border: 1px solid var(--gt-edge-bezel);
+  border-radius: var(--gt-r-pill);
+  box-shadow: var(--gt-e-2);
   pointer-events: auto;
 }
+#phase-select { bottom: 184px; }
+#kit-select   { bottom: 138px; }
+
 #phase-select button {
+  position: relative;
   width: 34px; height: 30px;
-  font-size: 13px;
-  font-weight: 900;
-  color: var(--dim);
+  font-family: var(--gt-font-ui);
+  font-size: var(--gt-t-sm);
+  font-weight: 700;
+  color: var(--gt-ink-3);
   background: transparent;
   border: 1px solid transparent;
-  border-radius: 999px;
+  border-radius: var(--gt-r-pill);
   cursor: pointer;
-  transition: color .15s, border-color .15s, box-shadow .15s, text-shadow .15s;
+  transition: color var(--gt-d-2) var(--gt-ease-soft),
+              background var(--gt-d-2) var(--gt-ease-soft),
+              border-color var(--gt-d-2) var(--gt-ease-soft);
 }
-#phase-select button:hover { color: var(--ink); }
+#phase-select button:hover { color: var(--gt-ink-1); background: var(--gt-pl-2); }
+/* --pc (the phase's own colour, set from mixer.js) used to be the TEXT colour.
+   Phase Ⅳ is #7a0a14 — around 1.5:1 on this plate, i.e. unreadable. It now
+   fills a 2px rule instead, which is what a raw signal colour is allowed to do,
+   and the active state is carried by the lit face. */
 #phase-select button.active {
-  color: var(--pc, var(--gold));
-  border-color: var(--pc, var(--gold));
-  box-shadow: 0 0 12px var(--pc, var(--gold));
-  text-shadow: 0 0 8px var(--pc, var(--gold));
+  color: var(--gt-ink-on-lit);
+  background: var(--gt-sig-2);
+  border-color: var(--gt-gold-dk);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 0 14px -4px var(--gt-sig-2);
+}
+#phase-select button.active::after {
+  content: "";
+  position: absolute; left: 25%; right: 25%; bottom: 4px; height: 2px;
+  border-radius: 1px;
+  background: var(--pc, var(--gt-sig));
 }
 
-#kit-select {
-  position: absolute;
-  left: 50%; bottom: 138px;
-  transform: translateX(-50%);
-  display: flex;
-  gap: 6px;
-  padding: 6px 10px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  backdrop-filter: blur(12px);
-  pointer-events: auto;
-}
 #kit-select button {
-  padding: 6px 16px;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.18em;
-  color: var(--dim);
+  padding: 6px 15px;
+  font-family: var(--gt-font-ui);
+  font-size: var(--gt-t-xs);
+  font-weight: 700;
+  letter-spacing: var(--gt-track-label);
+  color: var(--gt-ink-3);
   background: transparent;
   border: 1px solid transparent;
-  border-radius: 999px;
+  border-radius: var(--gt-r-pill);
   cursor: pointer;
-  transition: color .15s, border-color .15s, box-shadow .15s;
+  transition: color var(--gt-d-2) var(--gt-ease-soft),
+              background var(--gt-d-2) var(--gt-ease-soft),
+              border-color var(--gt-d-2) var(--gt-ease-soft);
 }
-#kit-select button:hover { color: var(--ink); }
+#kit-select button:hover { color: var(--gt-ink-1); background: var(--gt-pl-2); }
 #kit-select button.active {
-  color: #fff;
-  border-color: var(--gold);
-  box-shadow: 0 0 12px rgba(255, 215, 110, 0.4);
+  color: var(--gt-ink-on-lit);
+  background: var(--gt-sig);
+  border-color: var(--gt-sig-dk);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    var(--gt-bloom-sm);
 }
 #kit-select .sync-btn {
-  margin-left: 6px;
-  color: var(--gold);
-  border-color: rgba(255, 215, 110, 0.35);
+  margin-left: var(--gt-s-1);
+  color: var(--gt-sig-2-ink);
+  border-color: var(--gt-gold-dk);
 }
 #kit-select .sync-btn:hover {
-  color: #fff;
-  border-color: var(--gold);
-  box-shadow: 0 0 12px rgba(255, 215, 110, 0.5);
+  color: var(--gt-ink-1);
+  background: var(--gt-pl-2);
+  border-color: var(--gt-sig-2);
 }
 
 #roster {
@@ -389,12 +517,12 @@ html, body {
   left: 50%; bottom: 14px;
   transform: translateX(-50%);
   display: flex;
-  gap: 10px;
-  padding: 10px 14px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 18px;
-  backdrop-filter: blur(14px);
+  gap: var(--gt-s-2);
+  padding: var(--gt-s-2) var(--gt-s-3);
+  background: var(--gt-hud);
+  border: 1px solid var(--gt-edge-bezel);
+  border-radius: var(--gt-r-4);
+  box-shadow: var(--gt-e-2);
   pointer-events: auto;
   max-width: 96vw;
   overflow-x: auto;
@@ -403,8 +531,8 @@ html, body {
   width: 2px;
   align-self: stretch;
   margin: 6px 3px;
-  border-radius: 2px;
-  background: var(--line);
+  border-radius: 1px;
+  background: var(--gt-edge-hair);
   flex: 0 0 auto;
 }
 
@@ -414,8 +542,8 @@ html, body {
   z-index: 70;
   pointer-events: none;
   opacity: 0.9;
-  border-color: var(--card-color, var(--glow));
-  box-shadow: 0 12px 40px -8px var(--card-color, var(--glow));
+  border-color: var(--card-color, var(--gt-sig));
+  box-shadow: 0 12px 40px -8px var(--card-color, var(--gt-sig));
   width: 58px;
 }
 .card.drag-ghost img { height: 58px; }
@@ -425,27 +553,31 @@ html, body {
   position: relative;
   width: 58px;
   flex: 0 0 auto;
-  border-radius: 12px;
-  border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.03);
+  border-radius: var(--gt-r-3);
+  border: 1px solid var(--gt-edge-hair);
+  background: var(--gt-pl-1);
   cursor: pointer;
   overflow: hidden;
-  transition: transform .15s ease, box-shadow .15s ease, border-color .15s;
+  box-shadow: var(--gt-e-1);
+  transition: transform var(--gt-d-2) var(--gt-ease-out),
+              box-shadow var(--gt-d-2) var(--gt-ease-out),
+              border-color var(--gt-d-2) var(--gt-ease-soft);
 }
 .card:hover {
   transform: translateY(-6px) scale(1.05);
-  border-color: var(--card-color, var(--glow));
-  box-shadow: 0 8px 26px -6px var(--card-color, var(--glow));
+  border-color: var(--card-color, var(--gt-sig));
+  box-shadow: 0 8px 26px -6px var(--card-color, var(--gt-sig));
 }
 .card img { width: 100%; height: 58px; object-fit: cover; display: block; user-select: none; -webkit-user-drag: none; }
 .card .cname {
   display: block;
   text-align: center;
-  font-size: 7.5px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
+  font-family: var(--gt-font-ui);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
   padding: 3px 1px 5px;
-  color: var(--dim);
+  color: var(--gt-ink-3);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -453,14 +585,27 @@ html, body {
 .card .cdot {
   position: absolute; top: 5px; right: 5px;
   width: 7px; height: 7px; border-radius: 50%;
-  background: var(--card-color, var(--glow));
-  box-shadow: 0 0 8px var(--card-color, var(--glow));
+  background: var(--card-color, var(--gt-sig));
+  box-shadow: 0 0 8px var(--card-color, var(--gt-sig));
 }
-.card.on-stage { opacity: 0.32; filter: saturate(0.4); }
+/* "Already on stage" is a stated condition, not a dimmer switch. The old
+   opacity:.32 faded the name and the frame along with the portrait; only the
+   portrait is dimmed now, and the dashed frame carries the state. */
+.card.on-stage {
+  border-style: dashed;
+  border-color: var(--gt-edge-hair);
+  background: var(--gt-sub-1);
+  box-shadow: none;
+}
+.card.on-stage img { filter: grayscale(0.9) brightness(0.55); }
+.card.on-stage .cdot { background: var(--gt-ink-4); box-shadow: none; }
 .card.on-stage:hover { transform: none; box-shadow: none; }
 .card .key-hint {
   position: absolute; top: 4px; left: 6px;
-  font-size: 9px; color: rgba(255,255,255,0.4); font-weight: 700;
+  font-family: var(--gt-font-ui);
+  font-size: 9px; font-weight: 700;
+  color: var(--gt-ink-3);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
 }
 
 /* ================= WORLD HUD ================= */
@@ -472,43 +617,72 @@ html, body {
 }
 #world-status {
   margin-left: auto;
-  display: flex; gap: 10px;
+  display: flex; gap: var(--gt-s-2);
 }
-#world-status span {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: 8px 16px;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  backdrop-filter: blur(8px);
+
+/* One chip pattern for every HUD readout. Opaque, so the ratio holds whatever
+   the canvas draws behind it. */
+#world-status span, #god-stats span, #wars-stats span {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: var(--gt-hud);
+  border: 1px solid var(--gt-edge-bezel);
+  border-radius: var(--gt-r-pill);
+  padding: 7px 14px;
+  font-family: var(--gt-font-ui);
+  font-size: var(--gt-t-xs);
+  font-weight: 600;
+  letter-spacing: var(--gt-track-label);
+  color: var(--gt-ink-3);
+  box-shadow: var(--gt-e-1);
 }
-#fame { color: var(--gold); }
+#world-status span .gi, #god-stats span .gi, #wars-stats span .gi {
+  width: 1.15em; height: 1.15em; vertical-align: 0;
+}
+/* Numerals that change in place must not reflow the chip around them. */
+#day-clock, #fame,
+#god-stats b, #wars-stats b, #battle-score {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+#god-stats b, #wars-stats b { color: var(--gt-ink-1); font-size: var(--gt-t-sm); font-weight: 700; }
+#fame { color: var(--gt-sig-2-ink); }
 
 #mission-tracker {
   max-width: 300px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-left: 3px solid var(--gold);
-  border-radius: 12px;
-  padding: 14px 16px;
-  backdrop-filter: blur(10px);
+  background: var(--gt-hud);
+  border: 1px solid var(--gt-edge-bezel);
+  border-left: 3px solid var(--gt-sig-2);
+  border-radius: var(--gt-r-3);
+  padding: var(--gt-s-3) var(--gt-s-4);
+  box-shadow: var(--gt-e-2);
 }
-#mission-tracker h3 { font-size: 12px; letter-spacing: 0.2em; color: var(--gold); margin-bottom: 6px; }
-#mission-tracker p { font-size: 12px; color: var(--dim); line-height: 1.5; }
-#mt-progress { margin-top: 8px; font-size: 12px; font-weight: 800; letter-spacing: .1em; color: #b6ffce; }
+#mission-tracker h3 {
+  font-family: var(--gt-font-ui);
+  font-size: var(--gt-t-xs); font-weight: 700;
+  letter-spacing: var(--gt-track-label);
+  color: var(--gt-sig-2-ink);
+  margin-bottom: 6px;
+}
+#mission-tracker p { font-size: var(--gt-t-sm); color: var(--gt-ink-2); line-height: var(--gt-lh-body); }
+#mt-progress {
+  margin-top: var(--gt-s-2);
+  font-family: var(--gt-font-ui);
+  font-size: var(--gt-t-sm); font-weight: 700;
+  letter-spacing: var(--gt-track-label);
+  color: var(--gt-green-ink);
+  font-variant-numeric: tabular-nums;
+}
 
 /* ---- touch controls (world) ---- */
 #touch-controls { pointer-events: none; }
+/* Deliberately translucent: you steer by what you can see underneath it. */
 #joystick {
   position: absolute;
   left: 22px; bottom: 30px;
   width: 118px; height: 118px;
   border-radius: 50%;
-  background: rgba(10, 12, 24, 0.45);
-  border: 1px solid var(--line);
-  backdrop-filter: blur(6px);
+  background: rgba(12, 15, 21, 0.5);
+  border: 1px solid var(--gt-edge-bezel);
   pointer-events: auto;
   touch-action: none;
 }
@@ -518,32 +692,36 @@ html, body {
   width: 52px; height: 52px;
   margin: -26px 0 0 -26px;
   border-radius: 50%;
-  background: rgba(124, 108, 255, 0.45);
-  border: 1px solid var(--glow);
-  box-shadow: 0 0 16px rgba(124, 108, 255, 0.5);
+  background: rgba(180, 77, 255, 0.45);
+  border: 1px solid var(--gt-sig);
+  box-shadow: 0 0 16px -2px var(--gt-sig);
   pointer-events: none;
 }
 #touch-buttons {
   position: absolute;
   right: 22px; bottom: 34px;
-  display: flex; flex-direction: column; gap: 14px;
+  display: flex; flex-direction: column; gap: var(--gt-s-3);
   pointer-events: auto;
 }
 #touch-buttons button {
+  display: inline-flex; align-items: center; justify-content: center;
   width: 62px; height: 62px;
   border-radius: 50%;
-  font-size: 20px; font-weight: 900;
-  color: var(--ink);
-  background: rgba(10, 12, 24, 0.55);
-  border: 1px solid var(--line);
-  backdrop-filter: blur(6px);
+  font-family: var(--gt-font-ui);
+  font-size: var(--gt-t-lg); font-weight: 700;
+  color: var(--gt-ink-1);
+  background: var(--gt-hud);
+  border: 1px solid var(--gt-edge-bezel);
+  box-shadow: var(--gt-e-2);
+  cursor: pointer;
   touch-action: none;
 }
-#btn-interact { color: var(--gold); border-color: rgba(255, 215, 110, 0.4); }
+#touch-buttons button .gi { width: 1.4em; height: 1.4em; vertical-align: 0; }
+#btn-interact { color: var(--gt-sig-2-ink); border-color: var(--gt-gold-dk); }
 
 @media (max-width: 620px) {
   .brand { display: none; }
-  #topbar { padding: 8px 10px; }
+  #topbar { padding: var(--gt-s-2) var(--gt-s-2); }
   #topbar button, #quality-select button { padding: 6px 8px; font-size: 10px; letter-spacing: 0.06em; }
 }
 
@@ -551,51 +729,86 @@ html, body {
   position: absolute;
   left: 50%; bottom: 22%;
   transform: translateX(-50%);
-  padding: 10px 20px;
-  border-radius: 999px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  backdrop-filter: blur(10px);
-  font-size: 13px;
-  color: var(--dim);
+  padding: 9px 18px;
+  border-radius: var(--gt-r-pill);
+  background: var(--gt-hud);
+  border: 1px solid var(--gt-edge-bezel);
+  box-shadow: var(--gt-e-2);
+  font-family: var(--gt-font-ui);
+  font-size: var(--gt-t-sm);
+  color: var(--gt-ink-2);
   pointer-events: none;
 }
-#interact-prompt b { color: var(--gold); }
+#interact-prompt b { color: var(--gt-sig-2-ink); }
 
 #dialogue {
   position: absolute;
   left: 50%; bottom: 40px;
   transform: translateX(-50%);
   width: min(560px, 92vw);
-  display: flex; gap: 16px;
-  padding: 18px;
-  background: rgba(8, 10, 22, 0.92);
-  border: 1px solid var(--line);
-  border-radius: 18px;
-  backdrop-filter: blur(16px);
+  display: flex; gap: var(--gt-s-4);
+  padding: var(--gt-s-4);
+  background: var(--gt-hud);
+  border: 1px solid var(--gt-edge-bezel);
+  border-radius: var(--gt-r-4);
   pointer-events: auto;
-  box-shadow: 0 30px 70px -20px rgba(0,0,0,.8);
+  box-shadow: var(--gt-e-3);
 }
 #dlg-portrait {
   width: 86px; height: 86px;
-  border-radius: 12px;
-  border: 1px solid var(--line);
-  background: #0b0d1c;
+  border-radius: var(--gt-r-3);
+  border: 1px solid var(--gt-edge-hair);
+  background: var(--gt-sub-1);
   flex: 0 0 auto;
 }
 #dlg-body { flex: 1; }
-#dlg-name { font-size: 13px; letter-spacing: 0.25em; color: var(--gold); margin-bottom: 6px; }
-#dlg-text { font-size: 14px; line-height: 1.55; color: var(--ink); min-height: 44px; }
-#dlg-buttons { display: flex; gap: 8px; margin-top: 12px; }
-#dlg-buttons button {
-  padding: 9px 20px;
-  font-size: 11px; font-weight: 800; letter-spacing: 0.2em;
-  border-radius: 8px; border: 1px solid var(--line);
-  background: rgba(255,255,255,0.05); color: var(--dim);
-  cursor: pointer;
+#dlg-name {
+  font-family: var(--gt-font-ui);
+  font-size: var(--gt-t-sm); font-weight: 700;
+  letter-spacing: var(--gt-track-label);
+  color: var(--gt-sig-2-ink);
+  margin-bottom: 6px;
 }
-#dlg-accept { background: linear-gradient(135deg, #6e5cff, #b44dff) !important; color: #fff !important; border: none !important; }
-#dlg-buttons button:hover { color: var(--ink); border-color: rgba(140,150,255,.5); }
+#dlg-text {
+  font-family: var(--gt-font-body);
+  font-size: var(--gt-t-base);
+  line-height: var(--gt-lh-body);
+  color: var(--gt-ink-2);
+  min-height: 44px;
+}
+#dlg-buttons { display: flex; gap: var(--gt-s-2); margin-top: var(--gt-s-3); }
+#dlg-buttons button {
+  padding: 9px 18px;
+  font-family: var(--gt-font-ui);
+  font-size: var(--gt-t-xs); font-weight: 600;
+  letter-spacing: var(--gt-track-btn);
+  text-transform: uppercase;
+  border-radius: var(--gt-r-2);
+  border: 1px solid var(--gt-edge-bezel);
+  background: linear-gradient(180deg, var(--gt-pl-2), var(--gt-pl-1));
+  color: var(--gt-ink-2);
+  box-shadow: var(--gt-e-1);
+  cursor: pointer;
+  transition: background var(--gt-d-2) var(--gt-ease-soft),
+              color var(--gt-d-2) var(--gt-ease-soft),
+              border-color var(--gt-d-2) var(--gt-ease-soft);
+}
+#dlg-buttons button:hover {
+  background: linear-gradient(180deg, var(--gt-pl-3), var(--gt-pl-2));
+  color: var(--gt-ink-1);
+  border-color: var(--gt-sig);
+}
+/* ID + ID beats "#dlg-buttons button", so the !important trio is gone. */
+#dlg-buttons #dlg-accept {
+  color: var(--gt-ink-on-lit);
+  background: var(--gt-sig);
+  border-color: var(--gt-sig-dk);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.3),
+    var(--gt-bloom-sm);
+}
+#dlg-buttons #dlg-accept:hover { color: var(--gt-ink-on-lit); filter: brightness(1.12); }
 
 /* ================= BATTLE ================= */
 
@@ -604,49 +817,70 @@ html, body {
   left: 50%; bottom: 30px;
   transform: translateX(-50%);
   width: min(520px, 94vw);
-  padding: 18px 22px 26px;
-  background: rgba(8, 10, 22, 0.88);
-  border: 1px solid var(--line);
-  border-radius: 20px;
-  backdrop-filter: blur(16px);
+  padding: var(--gt-s-4) var(--gt-s-5) var(--gt-s-6);
+  background: var(--gt-hud);
+  border: 1px solid var(--gt-edge-bezel);
+  border-radius: var(--gt-r-4);
   pointer-events: auto;
   text-align: center;
+  box-shadow: var(--gt-e-3);
 }
-#battle-head { display: flex; justify-content: space-between; margin-bottom: 8px; }
-#battle-title { font-size: 12px; letter-spacing: 0.3em; color: var(--accent); font-weight: 800; }
-#battle-score { font-size: 14px; font-weight: 900; color: var(--gold); }
-#battle-msg { font-size: 13px; color: var(--dim); letter-spacing: 0.15em; min-height: 20px; margin-bottom: 14px; }
-#battle-pads { display: flex; gap: 12px; justify-content: center; }
+#battle-head { display: flex; justify-content: space-between; margin-bottom: var(--gt-s-2); }
+#battle-title {
+  font-family: var(--gt-font-ui);
+  font-size: var(--gt-t-xs); font-weight: 700;
+  letter-spacing: var(--gt-track-tag);
+  color: var(--gt-sig-ink);
+}
+#battle-score {
+  font-family: var(--gt-font-ui);
+  font-size: var(--gt-t-md); font-weight: 700;
+  color: var(--gt-sig-2-ink);
+}
+#battle-msg {
+  font-family: var(--gt-font-ui);
+  font-size: var(--gt-t-sm);
+  color: var(--gt-ink-3);
+  letter-spacing: var(--gt-track-label);
+  min-height: 20px; margin-bottom: var(--gt-s-3);
+}
+#battle-pads { display: flex; gap: var(--gt-s-3); justify-content: center; }
 .pad {
   position: relative;
   width: 74px; height: 74px;
-  border-radius: 16px;
-  border: 2px solid var(--line);
-  background: rgba(255,255,255,0.04);
+  border-radius: var(--gt-r-4);
+  border: 2px solid var(--gt-edge-bezel);
+  background: var(--gt-pl-1);
+  box-shadow: var(--gt-e-1);
   display: flex; align-items: center; justify-content: center;
   cursor: pointer;
-  transition: background .1s, border-color .1s, transform .06s;
+  transition: background var(--gt-d-1) var(--gt-ease-soft),
+              border-color var(--gt-d-1) var(--gt-ease-soft),
+              transform 60ms var(--gt-ease-snap);
 }
-.pad span { font-size: 20px; font-weight: 900; color: var(--dim); }
-.pad.hit { transform: scale(0.92); background: rgba(124,108,255,0.35); border-color: var(--glow); }
+.pad span { font-family: var(--gt-font-ui); font-size: var(--gt-t-lg); font-weight: 700; color: var(--gt-ink-2); }
+.pad.hit { transform: scale(0.92); background: var(--gt-sig); border-color: var(--gt-sig-dk); }
+.pad.hit span { color: var(--gt-ink-on-lit); }
 .pad .ring {
   position: absolute; inset: -2px;
-  border: 3px solid var(--gold);
-  border-radius: 16px;
+  border: 3px solid var(--gt-sig-2);
+  border-radius: calc(var(--gt-r-4) + 2px);
   pointer-events: none;
-  box-shadow: 0 0 18px rgba(255,215,110,.7);
+  box-shadow: 0 0 18px -2px var(--gt-sig-2);
 }
 .pad-feedback {
   position: absolute;
   left: 50%; top: -26px;
   transform: translateX(-50%);
-  font-size: 12px; font-weight: 900; letter-spacing: .15em;
-  animation: feedback-float .6s ease forwards;
+  font-family: var(--gt-font-ui);
+  font-size: var(--gt-t-sm); font-weight: 700; letter-spacing: var(--gt-track-label);
+  animation: feedback-float 600ms var(--gt-ease-out) forwards;
   pointer-events: none;
   white-space: nowrap;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
 }
 @keyframes feedback-float {
-  0% { opacity: 1; top: -20px; }
+  0%   { opacity: 1; top: -20px; }
   100% { opacity: 0; top: -46px; }
 }
 
@@ -655,62 +889,83 @@ html, body {
 #god-stats {
   position: absolute; top: 106px; left: 50%;   /* below the toast so LOOK-tool output never covers the numbers */
   transform: translateX(-50%);
-  display: flex; gap: 8px;
+  display: flex; gap: var(--gt-s-2);
   pointer-events: auto;   /* swallow clicks so an armed tool can't fire through the stats bar */
 }
-#god-stats span {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: 8px 16px;
-  font-size: 12px;
-  backdrop-filter: blur(8px);
-  color: var(--dim);
+/* ID + ID, so no !important is needed to beat "#god-stats span". */
+#god-stats #gs-age {
+  color: var(--gt-sig-2-ink);
+  font-weight: 700;
+  letter-spacing: var(--gt-track-label);
+  border-color: var(--gt-gold-dk);
 }
-#god-stats b { color: var(--ink); font-size: 13px; }
 
-#god-toolbar {
+#god-toolbar, #wars-toolbar {
   position: absolute;
   left: 50%; bottom: 16px;
   transform: translateX(-50%);
-  display: flex; gap: 6px; align-items: center;
-  padding: 10px 14px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 18px;
-  backdrop-filter: blur(14px);
+  display: flex; gap: var(--gt-s-1); align-items: center;
+  padding: var(--gt-s-2) var(--gt-s-3);
+  background: var(--gt-hud);
+  border: 1px solid var(--gt-edge-bezel);
+  border-radius: var(--gt-r-4);
+  box-shadow: var(--gt-e-2);
   pointer-events: auto;
   max-width: 96vw;
   overflow-x: auto;
 }
+/* NOTE: ".gt" here is the surface's own god/wars TOOL button, written by
+   god.js and wars.js. It predates the design system and has nothing to do with
+   ds.css's --gt-* namespace. Renaming it would break both mode scripts. */
 .gt {
+  position: relative;
   display: flex; flex-direction: column; align-items: center; gap: 3px;
   width: 58px; padding: 9px 0 7px;
   font-size: 19px;
-  background: rgba(255,255,255,0.03);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  color: var(--ink);
+  background: linear-gradient(180deg, var(--gt-pl-2), var(--gt-pl-1));
+  border: 1px solid var(--gt-edge-bezel);
+  border-radius: var(--gt-r-3);
+  color: var(--gt-ink-1);
   cursor: pointer;
-  transition: border-color .15s, box-shadow .15s, transform .12s;
+  box-shadow: var(--gt-e-1);
+  transition: background var(--gt-d-2) var(--gt-ease-soft),
+              border-color var(--gt-d-2) var(--gt-ease-soft),
+              box-shadow var(--gt-d-2) var(--gt-ease-soft),
+              transform var(--gt-d-1) var(--gt-ease-snap);
 }
-.gt i { font-style: normal; font-size: 9px; font-weight: 800; letter-spacing: .08em; color: var(--dim); }
-.gt:hover { transform: translateY(-4px); border-color: rgba(140,150,255,.5); }
-.gt.active { border-color: var(--gold); box-shadow: 0 0 16px rgba(255,215,110,.45); }
-.gt.wrath.active { border-color: var(--accent); box-shadow: 0 0 16px rgba(255,77,109,.5); }
+.gt i {
+  font-style: normal;
+  font-family: var(--gt-font-ui);
+  font-size: 9px; font-weight: 700; letter-spacing: 0.06em;
+  color: var(--gt-ink-3);
+}
+.gt:hover {
+  transform: translateY(-4px);
+  background: linear-gradient(180deg, var(--gt-pl-3), var(--gt-pl-2));
+  border-color: var(--gt-sig);
+  box-shadow: var(--gt-e-1), var(--gt-bloom-sm);
+}
+.gt:active { transform: translateY(0); background: var(--gt-pl-4); }
+/* Armed tool: a left edge bar as well as the tint, so "which one is live" is
+   not carried by colour alone. */
+.gt.active {
+  border-color: var(--gt-sig-2);
+  box-shadow: var(--gt-e-1), 0 0 16px -4px var(--gt-sig-2);
+}
+.gt.active::before {
+  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+  background: var(--gt-sig-2);
+  border-radius: var(--gt-r-3) 0 0 var(--gt-r-3);
+}
+.gt.wrath.active { border-color: var(--gt-danger); box-shadow: var(--gt-e-1), 0 0 16px -4px var(--gt-danger); }
+.gt.wrath.active::before { background: var(--gt-danger); }
 .gt.advance {
-  border-color: rgba(255, 215, 110, 0.5);
-  background: linear-gradient(160deg, rgba(255, 215, 110, 0.16), rgba(255, 77, 109, 0.1));
+  border-color: var(--gt-gold-dk);
+  background: linear-gradient(160deg, rgba(245, 196, 81, 0.16), rgba(255, 43, 78, 0.08));
 }
-.gt.advance i { color: var(--gold); }
-.gt.advance:hover { box-shadow: 0 0 18px rgba(255, 215, 110, 0.55); }
-#gs-age {
-  color: var(--gold) !important;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  border-color: rgba(255, 215, 110, 0.4) !important;
-}
-.gt-sep { width: 1px; height: 40px; background: var(--line); margin: 0 4px; flex: 0 0 auto; }
+.gt.advance i { color: var(--gt-sig-2-ink); }
+.gt.advance:hover { border-color: var(--gt-sig-2); box-shadow: var(--gt-e-1), 0 0 18px -4px var(--gt-sig-2); }
+.gt-sep { width: 1px; height: 40px; background: var(--gt-edge-hair); margin: 0 var(--gt-s-1); flex: 0 0 auto; }
 
 /* ================= AQUARIUM ================= */
 
@@ -718,10 +973,13 @@ html, body {
   position: absolute;
   left: 50%; bottom: 26px;
   transform: translateX(-50%);
-  font-size: 11px;
-  letter-spacing: 0.4em;
-  color: rgba(160, 210, 255, 0.55);
-  text-shadow: 0 0 14px rgba(80, 160, 255, 0.5);
+  font-family: var(--gt-font-ui);
+  font-size: var(--gt-t-xs);
+  font-weight: 600;
+  letter-spacing: var(--gt-track-tag);
+  color: var(--gt-sky-ink);
+  /* legibility over moving water, not decoration */
+  text-shadow: 0 1px 5px rgba(0, 0, 0, 0.95);
   pointer-events: none;
 }
 
@@ -730,9 +988,9 @@ html, body {
 #wars-select-box {
   position: absolute;
   display: none;
-  border: 1.5px solid rgba(53, 224, 255, 0.9);
-  background: rgba(53, 224, 255, 0.12);
-  border-radius: 3px;
+  border: 1.5px solid var(--gt-cyan);
+  background: rgba(25, 224, 255, 0.12);
+  border-radius: var(--gt-r-1);
   pointer-events: none;
   z-index: 40;
 }
@@ -740,74 +998,76 @@ html, body {
 #wars-stats {
   position: absolute; top: 106px; left: 50%;
   transform: translateX(-50%);
-  display: flex; gap: 8px;
+  display: flex; gap: var(--gt-s-2);
   pointer-events: auto;
 }
-#wars-stats span {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: 8px 16px;
-  font-size: 12px;
-  backdrop-filter: blur(8px);
-  color: var(--dim);
-}
-#wars-stats b { color: var(--ink); font-size: 13px; }
-#wars-stats span:first-child { border-color: rgba(53, 224, 255, 0.4); }
-#wars-stats span:first-child b { color: #7ceaff; }
-#wars-stats .enemy { border-color: rgba(255, 77, 109, 0.4); }
-#wars-stats .enemy b { color: #ff8095; }
+/* Faction colour is reinforced by the icon in each chip (♪ beats vs ⚠ enemy),
+   so blue-vs-red is never the only channel. */
+#wars-stats span:first-child { border-color: var(--gt-cyan-dk); }
+#wars-stats span:first-child b { color: var(--gt-cyan-ink); }
+#wars-stats .enemy { border-color: var(--gt-red-dk); }
+#wars-stats .enemy b { color: var(--gt-red-ink); }
+#wars-stats .enemy .gi { color: var(--gt-red-ink); }
 
-#wars-toolbar {
-  position: absolute;
-  left: 50%; bottom: 16px;
-  transform: translateX(-50%);
-  display: flex; gap: 6px; align-items: center;
-  padding: 10px 14px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 18px;
-  backdrop-filter: blur(14px);
-  pointer-events: auto;
-  max-width: 96vw;
-  overflow-x: auto;
-}
 #wars-toolbar .gt { width: 62px; }
-#wars-toolbar .gt .cost {
-  color: #7ceaff; font-size: 8px; letter-spacing: 0.04em;
-}
-#wars-toolbar .gt:hover { border-color: rgba(53, 224, 255, 0.5); }
+#wars-toolbar .gt .cost { color: var(--gt-cyan-ink); font-size: 8px; letter-spacing: 0.03em; }
+#wars-toolbar .gt:hover { border-color: var(--gt-cyan); box-shadow: var(--gt-e-1), 0 0 14px -4px var(--gt-cyan); }
 
 #wars-result {
   position: absolute;
   left: 50%; top: 50%;
   transform: translate(-50%, -50%);
   width: min(440px, 90vw);
-  padding: 34px 36px;
+  padding: var(--gt-s-6) var(--gt-s-6);
   text-align: center;
-  background: rgba(8, 10, 22, 0.95);
-  border: 1px solid var(--line);
-  border-radius: 20px;
-  backdrop-filter: blur(18px);
+  background: var(--gt-hud);
+  border: 1px solid var(--gt-edge-bezel);
+  border-radius: var(--gt-r-4);
   pointer-events: auto;
-  box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.85);
+  box-shadow: var(--gt-e-4);
   z-index: 36;
 }
 #wars-result h2 {
-  font-size: 40px; letter-spacing: 0.16em; margin-bottom: 12px;
-  text-shadow: 0 0 30px currentColor;
+  font-family: var(--gt-font-ui);
+  font-size: var(--gt-t-3xl);
+  font-weight: 700;
+  letter-spacing: var(--gt-track-head);
+  line-height: var(--gt-lh-head);
+  margin-bottom: var(--gt-s-3);
+  text-shadow: 0 0 30px currentColor;   /* colour is set inline by wars.js */
 }
-#wars-result p { color: var(--dim); font-size: 14px; margin-bottom: 24px; }
+#wars-result p {
+  color: var(--gt-ink-2);
+  font-size: var(--gt-t-base);
+  line-height: var(--gt-lh-body);
+  margin-bottom: var(--gt-s-5);
+}
 #wars-restart {
-  padding: 12px 26px;
-  font-size: 13px; letter-spacing: 0.16em; font-weight: 700;
-  color: #06121a;
-  background: linear-gradient(160deg, #7ceaff, #35e0ff);
-  border: none; border-radius: 12px;
+  padding: 12px 24px;
+  font-family: var(--gt-font-ui);
+  font-size: var(--gt-t-sm); font-weight: 700;
+  letter-spacing: var(--gt-track-btn);
+  text-transform: uppercase;
+  color: var(--gt-ink-on-lit);
+  background: var(--gt-cyan);
+  border: 0;
+  border-radius: var(--gt-r-2);
+  clip-path: polygon(var(--gt-r-cut) 0, 100% 0,
+                     100% calc(100% - var(--gt-r-cut)),
+                     calc(100% - var(--gt-r-cut)) 100%,
+                     0 100%, 0 var(--gt-r-cut));
   cursor: pointer;
-  transition: transform 0.12s, box-shadow 0.15s;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.3),
+    0 0 0 1px var(--gt-cyan-dk),
+    0 2px 4px rgba(0, 0, 0, 0.7),
+    0 0 18px -4px var(--gt-cyan);
+  transition: filter var(--gt-d-2) var(--gt-ease-out),
+              transform var(--gt-d-1) var(--gt-ease-snap);
 }
-#wars-restart:hover { transform: translateY(-2px); box-shadow: 0 0 22px rgba(53, 224, 255, 0.6); }
+#wars-restart:hover  { filter: brightness(1.12); transform: translateY(-1px); }
+#wars-restart:active { filter: brightness(0.94); transform: translateY(1px); }
 
 /* ================= HELP ================= */
 
@@ -816,34 +1076,123 @@ html, body {
   left: 50%; top: 50%;
   transform: translate(-50%, -50%);
   width: min(480px, 90vw);
-  padding: 28px 32px;
-  background: rgba(8, 10, 22, 0.94);
-  border: 1px solid var(--line);
-  border-radius: 18px;
-  backdrop-filter: blur(18px);
+  padding: var(--gt-s-6);
+  background: var(--gt-hud);
+  border: 1px solid var(--gt-edge-bezel);
+  border-radius: var(--gt-r-4);
   pointer-events: auto;
-  box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.8);
+  box-shadow: var(--gt-e-4);
   z-index: 35;
 }
-#help-panel h2 { font-size: 15px; letter-spacing: 0.3em; margin-bottom: 18px; color: #cfd2ff; }
+#help-panel h2 {
+  font-family: var(--gt-font-ui);
+  font-size: var(--gt-t-md); font-weight: 700;
+  letter-spacing: var(--gt-track-tag);
+  color: var(--gt-ink-1);
+  margin-bottom: var(--gt-s-4);
+}
 #help-panel ul { list-style: none; }
-#help-panel li { font-size: 13px; color: var(--dim); padding: 6px 0; line-height: 1.5; }
-#help-panel li b { color: var(--ink); }
+#help-panel li {
+  font-size: var(--gt-t-sm);
+  color: var(--gt-ink-2);
+  padding: 6px 0;
+  line-height: var(--gt-lh-body);
+}
+#help-panel li b { color: var(--gt-ink-1); font-family: var(--gt-font-ui); font-weight: 700; }
 #help-close {
-  margin-top: 18px;
+  margin-top: var(--gt-s-4);
   width: 100%;
   padding: 12px;
-  font-weight: 800;
-  letter-spacing: 0.25em;
-  color: #fff;
-  background: linear-gradient(135deg, #6e5cff, #b44dff);
-  border: none; border-radius: 10px;
+  font-family: var(--gt-font-ui);
+  font-size: var(--gt-t-sm); font-weight: 700;
+  letter-spacing: var(--gt-track-btn);
+  text-transform: uppercase;
+  color: var(--gt-ink-on-lit);
+  background: var(--gt-sig);
+  border: 0;
+  border-radius: var(--gt-r-2);
   cursor: pointer;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.3),
+    0 0 0 1px var(--gt-sig-dk),
+    var(--gt-bloom-sm);
+  transition: filter var(--gt-d-2) var(--gt-ease-out),
+              transform var(--gt-d-1) var(--gt-ease-snap);
 }
+#help-close:hover  { filter: brightness(1.12); transform: translateY(-1px); }
+#help-close:active { filter: brightness(0.94); transform: translateY(1px); }
 
 @media (max-width: 640px) {
   .card { width: 58px; }
   .card img { height: 58px; }
   .pad { width: 58px; height: 58px; }
-  .mode-card p { min-height: 0; }
+  .mc-desc { min-height: 0; }
+}
+
+/* ================= FOCUS =================
+   There were zero :focus-visible rules on this surface — and none anywhere in
+   the portfolio. Two things decide whether a ring actually shows up, and both
+   were checked in the browser rather than assumed:
+
+     · SOURCE ORDER. The ring is a box-shadow, and so is every plate's own
+       elevation, so it has to come last among equal-specificity rules. Hence
+       this block sits at the bottom of the file.
+     · SPECIFICITY. A bare `button:focus-visible` is (0,1,1) and loses to
+       `#topbar button` (1,0,1) — measured: btn-back and btn-help kept their
+       elevation shadow and drew no ring at all. Every control is therefore
+       listed at the specificity of the rule that styles it. */
+#enter-btn:focus-visible,
+#topbar button:focus-visible,
+#quality-select button:focus-visible,
+#phase-select button:focus-visible,
+#kit-select button:focus-visible,
+#roster .card:focus-visible,
+#god-toolbar .gt:focus-visible,
+#wars-toolbar .gt:focus-visible,
+#touch-buttons button:focus-visible,
+#dlg-buttons button:focus-visible,
+#battle .pad:focus-visible,
+#wars-restart:focus-visible,
+#help-close:focus-visible,
+.mode-card:focus-visible,
+[tabindex]:focus-visible {
+  outline: none;
+  box-shadow: var(--gt-focus-ring);
+}
+/* These have a :hover or ID+ID rule one step above the list, so they need their
+   own line to stay on top of it. */
+#quality-select button.active:focus-visible,
+#phase-select button.active:focus-visible,
+#kit-select button.active:focus-visible,
+#dlg-buttons #dlg-accept:focus-visible {
+  box-shadow: var(--gt-focus-ring);
+}
+/* On a lit face the ring inverts, otherwise it disappears into the fill. */
+#enter-btn:focus-visible,
+#help-close:focus-visible,
+#wars-restart:focus-visible,
+#dlg-buttons #dlg-accept:focus-visible,
+#quality-select button.active:focus-visible,
+#phase-select button.active:focus-visible,
+#kit-select button.active:focus-visible {
+  --gt-focus-ink: #07090C;
+  --gt-focus-gap: #FFFFFF;
+}
+/* The enter button's pulse animates filter, not box-shadow, so it cannot eat
+   the ring; only the hover lift needs holding still. */
+#enter-btn:focus-visible { transform: none; }
+
+/* ================= MOTION PREFERENCE =================
+   ds.css already collapses durations globally. These are the transforms that
+   would still read as a jump at 0.01ms, plus the two loops on this surface. */
+@media (prefers-reduced-motion: reduce) {
+  #enter-btn, #enter-btn:hover, #enter-btn:active,
+  .mode-card:hover, .card:hover, .gt:hover, .gt:active,
+  #wars-restart:hover, #wars-restart:active,
+  #help-close:hover, #help-close:active,
+  #dlg-buttons #dlg-accept:hover { transform: none; }
+  #enter-btn { animation: none; }
+  #bonus-banner { animation: none; transform: translateX(-50%); opacity: 1; }
+  .pad.hit { transform: none; }
 }

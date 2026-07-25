@@ -1,0 +1,10 @@
+# The source folder (G:\Claude ultracode) holds the user's own music kits next to
+# the game's assets. They are private and must never reach a public deploy.
+# A blanket `xcopy assets\` from the source once staged 73.9 MB of them, including
+# every loop under hardlab/ and drumlab/. This file makes that impossible.
+assets/loops/
+assets/sprunki/sounds/
+
+# Local working files that live in the source folder but are not part of the site.
+*.log
+crash.txt

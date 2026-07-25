@@ -2,7 +2,7 @@
 // Bump VERSION on EVERY deploy (it is what makes clients pick up a
 // consistent new build atomically). Stale-while-revalidate on code/data
 // is the safety net if a deploy ever forgets the bump.
-const VERSION = 'sprunkiverse-v5';
+const VERSION = 'sprunkiverse-v6';
 
 // strict shell — install fails (and the old version keeps serving) if any of
 // these is missing, so list only files that always ship
@@ -10,6 +10,8 @@ const SHELL = [
   './',
   './index.html',
   './manifest.webmanifest',
+  './ds.css',        // GITATO Design System v2 — loaded before css/style.css
+  './icons.svg',     // gi-* icon sprite, referenced by <use href="icons.svg#…">
   './css/style.css',
   './js/main.js',
   './js/audio.js',
