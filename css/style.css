@@ -381,7 +381,16 @@ html, body {
   transition: opacity var(--gt-d-3) var(--gt-ease-out);
   pointer-events: none;
   z-index: 30;
-  white-space: nowrap;
+  /* Pre-existing, not introduced here: nowrap + shrink-to-fit against half the
+     viewport meant a full-sentence toast ("The small tribe gathers around a
+     fire…") ran off both edges of a 375px screen mid-word. max-content keeps
+     short toasts on one line; long ones now wrap inside the pill instead. */
+  width: max-content;
+  max-width: calc(100vw - var(--gt-s-4));
+  text-align: center;
+  /* Tight on purpose: --gt-lh-body (1.62) made the pill 3px taller and it
+     started clipping the top of #god-stats at desktop widths. */
+  line-height: var(--gt-lh-head);
 }
 #toast.show { opacity: 1; }
 
@@ -401,6 +410,11 @@ html, body {
   text-transform: uppercase;
   color: var(--gt-ink-on-lit);
   background: var(--gt-sig-2);
+  /* left:50% gives shrink-to-fit only half the viewport, so at 375px the plate
+     was laid out at 253px and broke "SPRUNK MODE" over two lines even though
+     its max-content width (281px) fits the screen twice over. */
+  width: max-content;
+  max-width: calc(100vw - var(--gt-s-4));
   border-radius: var(--gt-r-2);
   clip-path: polygon(var(--gt-r-cut) 0, 100% 0,
                      100% calc(100% - var(--gt-r-cut)),
@@ -426,7 +440,7 @@ html, body {
 
 /* ================= MIXER ROSTER ================= */
 
-#phase-select, #kit-select {
+#phase-select, #kit-select, #cam-select {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
@@ -440,7 +454,47 @@ html, body {
   pointer-events: auto;
 }
 #phase-select { bottom: 184px; }
-#kit-select   { bottom: 138px; }
+/* Pre-existing, not introduced here: five kits + SYNC measure 412px, so on a
+   375px phone the row hung 19px off each edge. Same shrink-to-fit trap; the
+   roster right below it already solves it exactly this way. */
+#kit-select {
+  bottom: 138px;
+  width: max-content;
+  max-width: calc(100vw - var(--gt-s-4));
+  overflow-x: auto;
+}
+
+/* Camera controls sit above the phase row, on the right so they do not fight the
+   centred phase/kit stacks for the thumb zone on a phone. */
+#cam-select {
+  bottom: 230px;
+  left: auto;
+  right: var(--gt-s-3);
+  transform: none;
+}
+#cam-select button {
+  display: grid;
+  place-items: center;
+  width: 34px; height: 30px;
+  color: var(--gt-ink-3);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--gt-r-pill);
+  cursor: pointer;
+  transition: color var(--gt-d-2) var(--gt-ease-soft),
+              background var(--gt-d-2) var(--gt-ease-soft),
+              border-color var(--gt-d-2) var(--gt-ease-soft);
+}
+#cam-select button:hover:not(:disabled) { color: var(--gt-ink-1); background: var(--gt-pl-2); }
+#cam-select button.active {
+  color: var(--gt-ink-on-lit);
+  background: var(--gt-sig);
+  border-color: var(--gt-sig-dk);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), var(--gt-bloom-sm);
+}
+#cam-select button:disabled { opacity: .35; cursor: not-allowed; }
+#cam-select button:focus-visible { outline: none; box-shadow: var(--gt-focus-ring); }
+#cam-select .gi { width: 17px; height: 17px; }
 
 #phase-select button {
   position: relative;
@@ -886,10 +940,20 @@ html, body {
 
 /* ================= GOD HUD ================= */
 
+/* An absolutely positioned box with left:50% only gets HALF the viewport as its
+   shrink-to-fit "available width", so without an explicit width these rows are
+   laid out at their max-content size and then hang off both screen edges.
+   Measured at 375px with god.js running: 452px wide, x = -38.6 — the age chip
+   and the faith chip were both cut in half. width:max-content keeps the desktop
+   layout byte-identical, max-width + wrap fold the row on a phone. */
 #god-stats {
   position: absolute; top: 106px; left: 50%;   /* below the toast so LOOK-tool output never covers the numbers */
   transform: translateX(-50%);
   display: flex; gap: var(--gt-s-2);
+  width: max-content;
+  max-width: calc(100vw - var(--gt-s-4));
+  flex-wrap: wrap;
+  justify-content: center;
   pointer-events: auto;   /* swallow clicks so an armed tool can't fire through the stats bar */
 }
 /* ID + ID, so no !important is needed to beat "#god-stats span". */
@@ -995,10 +1059,16 @@ html, body {
   z-index: 40;
 }
 
+/* Same shrink-to-fit trap as #god-stats — this row is 297px at 375px so it
+   clears today, but it grows with the selection label. */
 #wars-stats {
   position: absolute; top: 106px; left: 50%;
   transform: translateX(-50%);
   display: flex; gap: var(--gt-s-2);
+  width: max-content;
+  max-width: calc(100vw - var(--gt-s-4));
+  flex-wrap: wrap;
+  justify-content: center;
   pointer-events: auto;
 }
 /* Faction colour is reinforced by the icon in each chip (♪ beats vs ⚠ enemy),
@@ -1130,6 +1200,15 @@ html, body {
   .mc-desc { min-height: 0; }
 }
 
+/* Below this width a full-sentence toast wraps to two lines (top 70 + 54 tall),
+   and the only reason the stat rows sit at 106 is that the toast must not cover
+   the numbers. Longest string in the mode scripts is 76 characters.
+   This block must come AFTER #god-stats / #wars-stats: a media query adds no
+   specificity, so at equal specificity source order is what decides. */
+@media (max-width: 620px) {
+  #god-stats, #wars-stats { top: 136px; }
+}
+
 /* ================= FOCUS =================
    There were zero :focus-visible rules on this surface — and none anywhere in
    the portfolio. Two things decide whether a ring actually shows up, and both
@@ -1168,7 +1247,17 @@ html, body {
 #dlg-buttons #dlg-accept:focus-visible {
   box-shadow: var(--gt-focus-ring);
 }
-/* On a lit face the ring inverts, otherwise it disappears into the fill. */
+/* On a lit face the ring inverts, otherwise it disappears into the fill.
+
+   This CANNOT be done by re-declaring --gt-focus-ink / --gt-focus-gap here.
+   ds.css declares --gt-focus-ring on :root in terms of those two, and a custom
+   property's var() references are substituted on the element that DECLARES it,
+   so --gt-focus-ring inherits down already frozen to the root's dark-gap /
+   white-ink pair. Measured on #quality-select button.active:focus-visible with
+   both knobs overridden: computed box-shadow stayed
+   "rgb(10,12,16) 0 0 0 2px, rgb(255,255,255) 0 0 0 4px" — the override did
+   nothing. Same bug class as --gt-bloom-*, so the ring is written out here.
+   (ds.css's own .gt-plate:focus-visible has the same dead override.) */
 #enter-btn:focus-visible,
 #help-close:focus-visible,
 #wars-restart:focus-visible,
@@ -1176,8 +1265,7 @@ html, body {
 #quality-select button.active:focus-visible,
 #phase-select button.active:focus-visible,
 #kit-select button.active:focus-visible {
-  --gt-focus-ink: #07090C;
-  --gt-focus-gap: #FFFFFF;
+  box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 4px #07090C;
 }
 /* The enter button's pulse animates filter, not box-shadow, so it cannot eat
    the ring; only the hover lift needs holding still. */

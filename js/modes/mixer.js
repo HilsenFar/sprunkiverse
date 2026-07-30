@@ -68,6 +68,10 @@ export class MixerMode {
     this.phase = 1;
     this._strobe = 0;
     this._preHorror = null;
+    // 'stage' = the locked performance orbit the mode shipped with; 'free' = fly
+    // anywhere and inspect the cast from any angle. See _setCamMode.
+    this.camMode = 'stage';
+    this.autoRotate = true;
     // active kit: 'sprunki' = original recordings, 'classic' = synth, else kits.json id
     this.kitId = 'sprunki';
     this.entries = classicEntries();
@@ -324,6 +328,100 @@ export class MixerMode {
     });
   }
 
+  /**
+   * Camera modes.
+   *
+   * 'stage' is what the mode always did: a tight orbit locked to roughly eye
+   * level, no panning, and every cutout y-billboarded so you always see faces.
+   * Good for watching a performance, useless for looking at the characters.
+   *
+   * 'free' unlocks the orbit (full polar range, panning, much wider zoom) AND
+   * turns billboarding off, so the cast holds its stage heading and you can fly
+   * round to the side or behind them. That is the whole point: the figures are
+   * extruded and layered, and none of that is visible while they pivot to face
+   * you.
+   */
+  _setCamMode(mode, instant = false) {
+    this.camMode = mode;
+    const c = this.controls;
+    if (!c) return;
+    const free = mode === 'free';
+
+    c.minDistance = free ? 2.5 : 6;
+    c.maxDistance = free ? 44 : 18;
+    // Stop just short of the poles: exactly 0 or PI gimbal-locks OrbitControls.
+    c.minPolarAngle = free ? 0.02 : 0.6;
+    c.maxPolarAngle = free ? Math.PI - 0.02 : 1.5;
+    c.enablePan = free;
+    c.autoRotate = this.autoRotate && !free;
+    c.autoRotateSpeed = 0.35;
+
+    for (const sl of this.slots) {
+      if (!sl?.rig) continue;
+      sl.rig.faceCamera = !free;
+      if (free) this._faceStage(sl.rig, sl);
+    }
+
+    if (!instant) {
+      this.ctx.ui.toast(free
+        ? 'FREE CAMERA — drag to fly, right-drag to pan, scroll to zoom'
+        : 'STAGE CAMERA');
+    }
+    this._syncCamButtons();
+  }
+
+  toggleAutoRotate() {
+    this.autoRotate = !this.autoRotate;
+    // Auto-rotate belongs to the stage orbit; in free flight it fights the user.
+    if (this.controls) this.controls.autoRotate = this.autoRotate && this.camMode !== 'free';
+    if (this.autoRotate && this.camMode === 'free') {
+      this.ctx.ui.toast('Auto-rotate is on — it resumes in STAGE camera');
+    }
+    this._syncCamButtons();
+  }
+
+  /** Point a rig outward from the stage centre, so the cast faces the audience. */
+  _faceStage(rig, slot) {
+    const p = rig.group.position;
+    rig.group.rotation.y = Math.atan2(p.x, p.z === 0 ? 1e-4 : p.z);
+    void slot;
+  }
+
+  _syncCamButtons() {
+    const cam = document.getElementById('cam-mode');
+    const rot = document.getElementById('cam-rotate');
+    if (cam) {
+      cam.classList.toggle('active', this.camMode === 'free');
+      cam.title = this.camMode === 'free' ? 'Free camera (click for stage)' : 'Stage camera (click to fly)';
+      cam.setAttribute('aria-pressed', String(this.camMode === 'free'));
+    }
+    if (rot) {
+      rot.classList.toggle('active', this.autoRotate);
+      rot.title = this.autoRotate ? 'Auto-rotate on' : 'Auto-rotate off';
+      rot.setAttribute('aria-pressed', String(this.autoRotate));
+      rot.disabled = this.camMode === 'free';
+    }
+  }
+
+  _buildCamSelect() {
+    const wrap = document.getElementById('cam-select');
+    if (!wrap || wrap.childElementCount) return;
+    const mk = (id, icon, label) => {
+      const b = document.createElement('button');
+      b.id = id;
+      b.type = 'button';
+      b.setAttribute('aria-label', label);
+      b.innerHTML = `<svg class="gi" aria-hidden="true"><use href="icons.svg#${icon}"></use></svg>`;
+      wrap.appendChild(b);
+      return b;
+    };
+    mk('cam-mode', 'gi-globe', 'Camera mode').onclick =
+      () => this._setCamMode(this.camMode === 'free' ? 'stage' : 'free');
+    mk('cam-rotate', 'gi-refresh', 'Auto-rotate').onclick =
+      () => this.toggleAutoRotate();
+    this._syncCamButtons();
+  }
+
   /** Show the original mod backdrop matching the current phase. */
   _applyBackdrop() {
     if (!this.backdropMesh) return;
@@ -488,8 +586,10 @@ export class MixerMode {
       if (this.slots[slotIdx] !== slot) return;      // removed while loading
       rig.group.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.userData.charId = id; } });
       rig.cameraRef = this.camera;                   // cutouts keep facing the orbiting camera
+      rig.faceCamera = this.camMode !== 'free';       // …unless the player is flying around them
       rig.group.position.copy(pos);
-      rig.group.lookAt(this.camera.position.x * 0.3, pos.y, this.camera.position.z);
+      if (this.camMode === 'free') this._faceStage(rig, slot);
+      else rig.group.lookAt(this.camera.position.x * 0.3, pos.y, this.camera.position.z);
       rig.group.scale.setScalar(0.001);
       this.scene.add(rig.group);
       slot.spawnTween = this.ctx.engine.addTween(
@@ -577,6 +677,7 @@ export class MixerMode {
     this._buildRoster();
     this._buildKitSelect();
     this._buildPhaseSelect();
+    this._buildCamSelect();
     if (this.phase > 1) this.ctx.audio.setPhase(this.phase);   // re-apply after exit reset
     // restore the previously chosen kit's audio session (cache makes this instant)
     if (this.kitId !== 'classic') {
@@ -593,14 +694,8 @@ export class MixerMode {
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.05;
     this.controls.target.set(0, 2.2, 0);
-    this.controls.minDistance = 6;
-    this.controls.maxDistance = 18;
-    this.controls.maxPolarAngle = 1.5;
-    this.controls.minPolarAngle = 0.6;
-    this.controls.enablePan = false;
-    this.controls.autoRotate = true;
-    this.controls.autoRotateSpeed = 0.35;
     this.controls.enabled = true;
+    this._setCamMode(this.camMode, true);
 
     // pointer taps with a drag guard so orbiting never mutes/removes performers
     this._pDown = null;

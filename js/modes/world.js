@@ -17,6 +17,9 @@ const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t 
 const DAY_LENGTH = 240;          // seconds per full day
 const WATER_Y = -3;
 const PLAY_RADIUS = 150;
+// Where the stage lamps end up during the dark show. Deep arterial red, not
+// pure red — pure red clips to a flat silhouette against the corrupted grade.
+const DARK_SPOT = new THREE.Color(0x8c0d18);
 
 // ---------------- terrain height field (analytic) ----------------
 
@@ -94,6 +97,11 @@ export class WorldMode {
     this.dialogueNpc = null;
     this._ambT = 0;
     this._built = false;
+    // Village Legend + the night it unlocks. Completing every mission used to
+    // end in a five-second toast and nothing else; now it opens the dark show.
+    this.legend = false;
+    this.darkNight = false;
+    this._darkMix = 0;              // 0..1, eased — drives the corruption grade
   }
 
   // ---------------- build ----------------
@@ -699,6 +707,18 @@ export class WorldMode {
     if (this.battle) this._endBattle(false, true);
     for (const h of Object.values(this.amb ?? {})) h?.stop();
     this.amb = null;
+    // Hand the renderer and the audio engine back clean. The dark show corrupts
+    // globals (grade uniforms, the composer's phase); leaving them set would
+    // follow the player into the mixer and the aquarium.
+    if (this.darkNight) {
+      this.darkNight = false;
+      this.ctx.audio.setPhase(1);
+      for (const npc of this.npcs) { npc.rig.setTint?.(null); npc.rig.setPhaseLook?.(1); }
+    }
+    this._darkMix = 0;
+    const g = this.ctx.engine.grade.uniforms;
+    g.uCA.value = 0.0007; g.uGrain.value = 0.04; g.uSaturation.value = 1.1;
+    g.uContrast.value = 1.05; g.uVignette.value = 1.0; g.uLift.value = 0;
     removeEventListener('keydown', this._onKeyDown);
     removeEventListener('keyup', this._onKeyUp);
     removeEventListener('pointerdown', this._onPointerDown);
@@ -868,8 +888,49 @@ export class WorldMode {
         this.ctx.ui.toast('★ VILLAGE LEGEND — the island sings your name! ★', 5000);
         this.player.setTint('gold');
         this.ctx.audio.sfx('win');
+        this.legend = true;
+        setTimeout(() => this.ctx.ui.toast('Stay up past midnight. They sing differently in the dark.', 6000), 5400);
       }, 1600);
     }
+  }
+
+  /**
+   * The dark show.
+   *
+   * Village Legend does not end the game — it changes what night is. Normally
+   * the villagers walk home at 22:00 and vanish indoors until dawn. Once you
+   * are Legend they stay out, gather on the stage, and the whole island drops
+   * into phase Ⅲ: the audio engine re-composes every loop in phrygian with a
+   * tritone bite (PHASE_MUSIC[2], dark 0.7), the cast swaps to the original
+   * horror costumes, and the grade corrupts — chromatic split, grain, drained
+   * colour.
+   *
+   * All of this machinery already existed for the mixer's phase buttons. This
+   * just points the same levers at the world's clock.
+   */
+  _setDarkNight(on) {
+    if (this.darkNight === on) return;
+    this.darkNight = on;
+    const { audio, engine, ui } = this.ctx;
+
+    audio.setPhase(on ? 3 : 1);
+    audio.sfx(on ? 'phasedown' : 'phaseup');
+
+    // Blackout dip while the island re-shapes itself — same beat as the mixer's.
+    engine.addTween((t) => {
+      engine.grade.uniforms.uLift.value = -0.8 * Math.sin(Math.PI * Math.min(1, t));
+    }, 1.2, { onDone: () => { engine.grade.uniforms.uLift.value = 0; } });
+
+    for (const npc of this.npcs) {
+      npc.rig.setTint?.(on ? 'corrupt' : null);
+      npc.rig.setPhaseLook?.(on ? 3 : 1);
+    }
+    // JASON stays gold. The village corrupts around the legend, not with them.
+    this.player.setTint?.('gold');
+
+    ui.toast(on
+      ? '☾ THE DARK SHOW — the village will not sleep tonight'
+      : '☀ Dawn. The island exhales.', 4200);
   }
 
   _updateMissionUI() {
@@ -893,9 +954,13 @@ export class WorldMode {
 
   _startBattle() {
     const { audio } = this.ctx;
-    this.amb.thump.setGain(0.55);
-    this.amb.boom.setGain(0.5);
-    this.amb.chime.setGain(0.3);
+    // audio.playLoopRaw() returns null when the sample has not decoded yet, so
+    // every one of these handles is genuinely optional. exit() already knew
+    // that (h?.stop()); the read sites did not, and an unguarded .setGain here
+    // throws inside update() and kills the render loop outright.
+    this.amb?.thump?.setGain(0.55);
+    this.amb?.boom?.setGain(0.5);
+    this.amb?.chime?.setGain(0.3);
     const startBeat = Math.ceil(audio.beatPos / 4) * 4 + 4;
     const cues = [];
     for (let i = 0; i < 16; i++) {
@@ -987,10 +1052,10 @@ export class WorldMode {
     document.querySelectorAll('#battle .ring, #battle .pad-feedback').forEach((el) => el.remove());
     document.getElementById('battle').classList.add('hidden');
     this.battle = null;
-    if (!silent && this.amb) {
-      this.amb.thump.setGain(0.0001);
-      this.amb.boom.setGain(0.0001);
-      this.amb.chime.setGain(0.05);
+    if (!silent) {
+      this.amb?.thump?.setGain(0.0001);
+      this.amb?.boom?.setGain(0.0001);
+      this.amb?.chime?.setGain(0.05);
     }
   }
 
@@ -1038,8 +1103,13 @@ export class WorldMode {
     document.getElementById('day-clock').textContent =
       `${dayMix > 0.25 ? '☀' : '☾'} ${String(hour).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
 
+    // ----- the dark show (Village Legend only) -----
+    // Runs across midnight, the window where villagers would otherwise be asleep.
+    this._setDarkNight(this.legend && (dayT > 0.92 || dayT < 0.1) && !this.battle);
+
     // ----- stage show (evening) -----
-    const evening = dayT > 0.7 && dayT < 0.95;
+    // The dark show keeps the stage lit straight through the night.
+    const evening = (dayT > 0.7 && dayT < 0.95) || this.darkNight;
     const energy = audio.getEnergy();
     const beat = audio.beatPos;
     for (let i = 0; i < this.stageCones.length; i++) {
@@ -1048,8 +1118,32 @@ export class WorldMode {
       cone.material.uniforms.uOpacity.value = evening ? 0.1 + energy.bass * 0.22 : 0.02;
       cone.rotation.z = Math.sin(t * 0.7 + i * 2.1) * 0.35;
       this.stageSpots[i].intensity = evening ? 60 + energy.bass * 260 : 0;
+      // Stage light bleeds toward blood red as the corruption takes hold.
+      // Lerp from each lamp's OWN colour, not from white — the rig ships with
+      // tinted spots (#ff4d6d and friends) and assuming white erased them.
+      const spot = this.stageSpots[i];
+      spot.userData.baseColor ??= spot.color.clone();
+      spot.color.copy(spot.userData.baseColor).lerp(DARK_SPOT, this._darkMix);
     }
     this.stageRing.material.emissiveIntensity = 1.2 + energy.bass * 4;
+
+    // ----- corruption grade -----
+    // Eased rather than switched: the island slides into it over ~2.5s, which
+    // also stops the chromatic split from popping on the frame the clock ticks.
+    const targetDark = this.darkNight ? 1 : 0;
+    this._darkMix += (targetDark - this._darkMix) * Math.min(1, dt * 0.4);
+    if (this._darkMix > 0.002) {
+      const d = this._darkMix;
+      const g = this.ctx.engine.grade.uniforms;
+      // Glitch bursts on the beat, not a constant shimmer — a steady RGB split
+      // reads as a broken screen; one that stabs on the kick reads as dread.
+      const stab = Math.pow(1 - (beat % 1), 6) * d;
+      g.uCA.value = 0.0007 + d * 0.0022 + stab * 0.006;
+      g.uGrain.value = 0.04 + d * 0.09;
+      g.uSaturation.value = 1.1 - d * 0.55;
+      g.uContrast.value = 1.05 + d * 0.22;
+      g.uVignette.value = 1.0 + d * 0.55;
+    }
 
     // ----- ambience gains (throttled) -----
     this._ambT += dt;
@@ -1057,9 +1151,9 @@ export class WorldMode {
       this._ambT = 0;
       const distStage = p.distanceTo(this.stagePos);
       const att = Math.pow(clamp(1 - distStage / 80, 0, 1), 2);
-      this.amb.thump.setGain(evening ? 0.5 * att : 0.0001);
-      this.amb.boom.setGain(evening ? 0.4 * att : 0.0001);
-      this.amb.chime.setGain(evening ? 0.35 * att : 0.04 + att * 0.06);
+      this.amb.thump?.setGain(evening ? 0.5 * att : 0.0001);
+      this.amb.boom?.setGain(evening ? 0.4 * att : 0.0001);
+      this.amb.chime?.setGain(evening ? 0.35 * att : 0.04 + att * 0.06);
     }
     if (evening && energy.bass > 0.45) engine.pulse(energy.bass * 0.15);
 
@@ -1187,14 +1281,18 @@ export class WorldMode {
     let target, act;
     const isNight = dayT > 0.92 || dayT < 0.1;
     if (id === 'echo') {
-      // ECHO only exists between dusk and deep night
-      const out = dayT > 0.72 || dayT < 0.06;
+      // ECHO only exists between dusk and deep night — and stays for the whole
+      // dark show, since that is exactly their weather.
+      const out = dayT > 0.72 || dayT < 0.06 || this.darkNight;
       rig.group.visible = out;
       if (!out) return;
       target = this.pois.plaza.clone().add(new THREE.Vector3(
         Math.sin(npc.offA + this.ctx.engine.time * 0.13) * 9, 0,
         Math.cos(npc.offA + this.ctx.engine.time * 0.13) * 9));
       act = 'dance';
+    } else if (isNight && this.darkNight) {
+      // Nobody sleeps through the dark show. They hold the stage instead.
+      target = this._poiSpot('stage', npc); act = 'dance';
     } else if (isNight) {
       target = npc.home.door; act = 'sleep';
     } else if (dayT < 0.18) {

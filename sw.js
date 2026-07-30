@@ -2,7 +2,7 @@
 // Bump VERSION on EVERY deploy (it is what makes clients pick up a
 // consistent new build atomically). Stale-while-revalidate on code/data
 // is the safety net if a deploy ever forgets the bump.
-const VERSION = 'sprunkiverse-v6';
+const VERSION = 'sprunkiverse-v7';
 
 // strict shell — install fails (and the old version keeps serving) if any of
 // these is missing, so list only files that always ship
@@ -101,8 +101,15 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
+  // icons.svg is design-system CODE, not content: the sprite changes whenever
+  // a glyph is added or fixed. In the immutable-media branch below it would be
+  // served cache-first and never revalidated, so a design-system update would
+  // stay invisible until the next VERSION bump. It belongs with css/js.
+  const isSprite = /(^|\/)icons\.svg$/.test(url.pathname);
+
   // media + CDN modules: effectively immutable — cache first
-  if (url.origin !== location.origin || /\.(svg|png|mp3|wav|jpg|webp)$/.test(url.pathname)) {
+  if (url.origin !== location.origin
+      || (/\.(svg|png|mp3|wav|jpg|webp)$/.test(url.pathname) && !isSprite)) {
     e.respondWith(
       caches.match(req).then((hit) => hit ?? fetch(req).then((res) => {
         if (res.ok) {

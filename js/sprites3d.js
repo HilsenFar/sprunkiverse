@@ -289,15 +289,26 @@ export async function createSpriteRig(spec, files, { keys = null } = {}) {
     inner.rotation.z = lerp(inner.rotation.z, sway, k);
     inner.rotation.x = lerp(inner.rotation.x, lean, k);
 
-    // paper cutouts always show their face — y-billboard toward the camera,
-    // compensating whatever heading the mode gave the root group
-    if (rig.cameraRef) {
+    // Cutouts normally show their face: y-billboard toward the camera,
+    // compensating whatever heading the mode gave the root group.
+    //
+    // These are not flat sprites — every SVG path is extruded to 14% of the
+    // character's height and the layers are stacked in z, so there is a real
+    // side and back to look at. Billboarding hides all of it. Set
+    // rig.faceCamera = false to let the figure hold its own heading; the inner
+    // group then eases back to the root's facing instead of snapping.
+    if (rig.cameraRef && rig.faceCamera !== false) {
       const cp = rig.cameraRef.position;
       const yaw = Math.atan2(cp.x - root.position.x, cp.z - root.position.z);
       let target = yaw - root.rotation.y;
       while (target > Math.PI) target -= Math.PI * 2;
       while (target < -Math.PI) target += Math.PI * 2;
       inner.rotation.y = lerp(inner.rotation.y, target, clamp(dt * 8, 0, 1));
+    } else if (rig.cameraRef) {
+      let cur = inner.rotation.y;
+      while (cur > Math.PI) cur -= Math.PI * 2;
+      while (cur < -Math.PI) cur += Math.PI * 2;
+      inner.rotation.y = lerp(cur, 0, clamp(dt * 4, 0, 1));
     }
   };
 
