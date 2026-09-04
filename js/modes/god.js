@@ -125,8 +125,18 @@ const tierOf = (v) => {
 export class GodMode {
   constructor(ctx) {
     this.ctx = ctx;
-    this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 800);
+    this.raycaster = new THREE.Raycaster();
+    this.pointer = new THREE.Vector2();
+    this._resetState();
+  }
+
+  /** Everything a fresh tribe starts with. Shared by the constructor and
+   *  restart(), so the two cannot drift apart. The lists that only ever get
+   *  pushed to (farms, graves, scorches…) live here too, and so do the fields
+   *  the game sets later on (monument, eqTowers, the saturation flags). */
+  _resetState() {
+    this.scene = new THREE.Scene();
     this.camera.position.set(0, 55, 78);
     this.bursts = new BurstPool(this.scene);
     this.tool = 'select';
@@ -145,14 +155,17 @@ export class GodMode {
     this.plagues = [];
     this.scorches = [];
     this.built = {};           // building counts per tool id
+    this.monument = null;
+    this.eqTowers = 0;
+    this._woodSat = false;
+    this._foodSat = false;
+    this._advT = 0;
     this._tick = 0;
     this._spawned = 0;
     this.musicBless = 0;
     this.musicHandles = null;
     this.ambientHandles = [];
     this._built = false;
-    this.raycaster = new THREE.Raycaster();
-    this.pointer = new THREE.Vector2();
   }
 
   // ============================================================
@@ -541,6 +554,8 @@ export class GodMode {
         srig.group.traverse((o) => { if (o.isMesh) o.castShadow = true; });
         srig.cameraRef = this.camera;
         this.scene.add(srig.group);
+        // shared geometries stay; the procedural rig's own materials go with it
+        for (const k in (rig.mats ?? {})) rig.mats[k].dispose?.();
         this.scene.remove(rig.group);
         v.rig = srig;
         this._refreshLook(v);
@@ -906,6 +921,33 @@ export class GodMode {
     this.musicHandles?.forEach((h) => h?.stop());
     this.musicHandles = null;
     this.musicBless = 0;
+  }
+
+  /** Pause panel RESTART: a new tribe in the Stone Groove age. Every dynamic
+   *  list (huts, farms, graves, scorch marks, meteors…) hangs off the scene,
+   *  so the scene itself is torn down and rebuilt: that is the one reset that
+   *  cannot forget a list. Geometries, materials and the lights' shadow maps
+   *  are disposed; textures are shared with the other modes' sprite cache and
+   *  stay. The camera, controls and input bindings are this instance's and
+   *  survive. */
+  restart() {
+    for (const h of this.ambientHandles) h?.stop();
+    this.musicHandles?.forEach((h) => h?.stop());
+    this.bursts.dispose();
+    this.scene.traverse((o) => {
+      if (o.isLight) o.dispose?.();   // the sun's 2048x2048 shadow map, otherwise +1 texture per restart
+      o.geometry?.dispose?.();
+      const m = o.material;
+      if (Array.isArray(m)) m.forEach((x) => x.dispose?.()); else m?.dispose?.();
+    });
+    this.scene.clear();
+    this._resetState();
+    this._build();
+    this.controls.target.set(0, 2, 0);
+    this.ctx.engine.setScene(this.scene, this.camera);
+    this._setAmbient();
+    this._buildToolbar();
+    this._statsUI();
   }
 
   // ============================================================

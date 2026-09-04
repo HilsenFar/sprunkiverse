@@ -227,7 +227,9 @@ html, body {
   grid-template-columns: repeat(auto-fit, minmax(210px, 240px));
   gap: var(--gt-s-4);
   justify-content: center;
-  width: min(1100px, 94vw);
+  /* 100%, not 94vw: with #menu's own padding, 94vw overshot the content box on
+     phones (408 > 390 scrollWidth) and let the menu pan sideways */
+  width: min(1100px, 100%);
 }
 .mode-card {
   position: relative;
@@ -319,7 +321,7 @@ html, body {
 .brand em { font-style: normal; color: var(--gt-sig-2-ink); }
 .brand span { color: var(--gt-sig-ink); }
 
-#topbar button, #quality-select button {
+#topbar button, #quality-select button, #pause-quality button {
   display: inline-flex; align-items: center; justify-content: center; gap: 5px;
   background: linear-gradient(180deg, var(--gt-pl-2), var(--gt-pl-1));
   color: var(--gt-ink-2);
@@ -338,18 +340,18 @@ html, body {
               box-shadow var(--gt-d-2) var(--gt-ease-soft);
 }
 #topbar button .gi, #quality-select button .gi { width: 1.1em; height: 1.1em; vertical-align: 0; }
-#topbar button:hover, #quality-select button:hover {
+#topbar button:hover, #quality-select button:hover, #pause-quality button:hover {
   background: linear-gradient(180deg, var(--gt-pl-3), var(--gt-pl-2));
   color: var(--gt-ink-1);
   border-color: var(--gt-sig);
   box-shadow: var(--gt-e-1), var(--gt-bloom-sm);
 }
-#topbar button:active, #quality-select button:active { background: var(--gt-pl-4); }
+#topbar button:active, #quality-select button:active, #pause-quality button:active { background: var(--gt-pl-4); }
 #quality-select { display: flex; gap: var(--gt-s-1); }
 /* Active is a LIT PLATE, not a tinted outline: fill-vs-outline is a second,
    non-colour channel, and dark ink on the lit face is the only accessible
    combination (white on a signal colour fails AA on every one of them). */
-#quality-select button.active {
+#quality-select button.active, #pause-quality button.active {
   color: var(--gt-ink-on-lit);
   background: var(--gt-sig);
   border-color: var(--gt-sig-dk);
@@ -358,7 +360,7 @@ html, body {
     inset 0 -1px 0 rgba(0, 0, 0, 0.3),
     var(--gt-bloom-sm);
 }
-#quality-select button.active:hover { color: var(--gt-ink-on-lit); filter: brightness(1.1); }
+#quality-select button.active:hover, #pause-quality button.active:hover { color: var(--gt-ink-on-lit); filter: brightness(1.1); }
 #btn-help { width: 34px; padding: 7px; }
 
 /* ================= TOAST & BONUS ================= */
@@ -1000,7 +1002,7 @@ html, body {
 .gt i {
   font-style: normal;
   font-family: var(--gt-font-ui);
-  font-size: 9px; font-weight: 700; letter-spacing: 0.06em;
+  font-size: 10px; font-weight: 700; letter-spacing: 0.06em;
   color: var(--gt-ink-3);
 }
 .gt:hover {
@@ -1042,8 +1044,12 @@ html, body {
   font-weight: 600;
   letter-spacing: var(--gt-track-tag);
   color: var(--gt-sky-ink);
-  /* legibility over moving water, not decoration */
-  text-shadow: 0 1px 5px rgba(0, 0, 0, 0.95);
+  /* a plate like every other HUD text: a shadow alone measured 2.2-2.8:1
+     against the sand and water behind it */
+  padding: 8px 14px;
+  background: var(--gt-hud);
+  border: 1px solid var(--gt-edge-bezel);
+  border-radius: var(--gt-r-pill);
   pointer-events: none;
 }
 
@@ -1080,7 +1086,15 @@ html, body {
 #wars-stats .enemy .gi { color: var(--gt-red-ink); }
 
 #wars-toolbar .gt { width: 62px; }
-#wars-toolbar .gt .cost { color: var(--gt-cyan-ink); font-size: 8px; letter-spacing: 0.03em; }
+#wars-toolbar .gt .cost { color: var(--gt-cyan-ink); font-size: 9px; letter-spacing: 0.03em; }
+/* Phones: seven 62px buttons do not fit one row (they shrank to 40px), and a
+   scrolling row would hide STUDIO / AMP UP off-screen. Two rows keep every
+   button full size and visible. */
+@media (max-width: 620px) {
+  /* width: max-content, because an absolutely positioned box at left: 50%
+     otherwise shrinks to the half it sits in (195px) once it may wrap */
+  #wars-toolbar { flex-wrap: wrap; justify-content: center; width: max-content; }
+}
 #wars-toolbar .gt:hover { border-color: var(--gt-cyan); box-shadow: var(--gt-e-1), 0 0 14px -4px var(--gt-cyan); }
 
 #wars-result {
@@ -1193,11 +1207,106 @@ html, body {
 #help-close:hover  { filter: brightness(1.12); transform: translateY(-1px); }
 #help-close:active { filter: brightness(0.94); transform: translateY(1px); }
 
+/* ================= PAUSE =================
+   ESC / pad Start / Android back. The card is the help panel's plate; the
+   backdrop only dims, because the scene behind it is what the player is about
+   to resume. RESUME is the lit primary, the other three are plates. */
+#pause-panel {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(5, 6, 13, 0.55);
+  pointer-events: auto;
+  z-index: 40;
+}
+#pause-card {
+  width: min(360px, 90vw);
+  padding: var(--gt-s-6);
+  text-align: center;
+  background: var(--gt-hud);
+  border: 1px solid var(--gt-edge-bezel);
+  border-radius: var(--gt-r-4);
+  box-shadow: var(--gt-e-4);
+}
+#pause-card h2 {
+  font-family: var(--gt-font-ui);
+  font-size: var(--gt-t-xl); font-weight: 700;
+  letter-spacing: var(--gt-track-head);
+  line-height: var(--gt-lh-head);
+  color: var(--gt-ink-1);
+}
+#pause-sub {
+  margin-top: var(--gt-s-1);
+  font-family: var(--gt-font-ui);
+  font-size: var(--gt-t-xs); font-weight: 600;
+  letter-spacing: var(--gt-track-label);
+  color: var(--gt-sig-ink);
+}
+#pause-buttons { display: grid; gap: var(--gt-s-2); margin-top: var(--gt-s-5); }
+#pause-buttons button {
+  padding: 12px;
+  font-family: var(--gt-font-ui);
+  font-size: var(--gt-t-sm); font-weight: 700;
+  letter-spacing: var(--gt-track-btn);
+  text-transform: uppercase;
+  color: var(--gt-ink-2);
+  background: linear-gradient(180deg, var(--gt-pl-2), var(--gt-pl-1));
+  border: 1px solid var(--gt-edge-bezel);
+  border-radius: var(--gt-r-2);
+  cursor: pointer;
+  box-shadow: var(--gt-e-1);
+  transition: background var(--gt-d-2) var(--gt-ease-soft),
+              color var(--gt-d-2) var(--gt-ease-soft),
+              border-color var(--gt-d-2) var(--gt-ease-soft),
+              box-shadow var(--gt-d-2) var(--gt-ease-soft);
+}
+#pause-buttons button:hover {
+  background: linear-gradient(180deg, var(--gt-pl-3), var(--gt-pl-2));
+  color: var(--gt-ink-1);
+  border-color: var(--gt-sig);
+  box-shadow: var(--gt-e-1), var(--gt-bloom-sm);
+}
+#pause-buttons button:active { background: var(--gt-pl-4); }
+#pause-buttons #pause-resume {
+  color: var(--gt-ink-on-lit);
+  background: var(--gt-sig);
+  border-color: var(--gt-sig-dk);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.3),
+    var(--gt-bloom-sm);
+}
+#pause-buttons #pause-resume:hover { color: var(--gt-ink-on-lit); filter: brightness(1.12); }
+#pause-quality {
+  display: flex; gap: var(--gt-s-1); justify-content: center; align-items: center;
+  margin-top: var(--gt-s-3);
+}
+#pause-quality .ps-label {
+  margin-right: var(--gt-s-2);
+  font-family: var(--gt-font-ui);
+  font-size: var(--gt-t-xs); font-weight: 600;
+  letter-spacing: var(--gt-track-label);
+  color: var(--gt-ink-3);
+}
+#pause-hint {
+  margin-top: var(--gt-s-3);
+  font-size: var(--gt-t-xs);
+  line-height: var(--gt-lh-body);
+  color: var(--gt-ink-3);
+}
+
 @media (max-width: 640px) {
   .card { width: 58px; }
   .card img { height: 58px; }
   .pad { width: 58px; height: 58px; }
   .mc-desc { min-height: 0; }
+}
+/* Laptops (1366px): the 20-card roster ran 1384px wide in a 1309px box, so the
+   last card was cut off. Tighter cards fit the whole row. Phones keep the
+   58px cards above and scroll the roster as designed. */
+@media (min-width: 641px) and (max-width: 1400px) {
+  #roster { gap: var(--gt-s-1); padding: var(--gt-s-2); }
+  .card { width: 54px; }
+  .card img { height: 54px; }
 }
 
 /* Below this width a full-sentence toast wraps to two lines (top 70 + 54 tall),
@@ -1207,6 +1316,26 @@ html, body {
    specificity, so at equal specificity source order is what decides. */
 @media (max-width: 620px) {
   #god-stats, #wars-stats { top: 136px; }
+}
+
+/* ================= TOUCH TARGETS =================
+   Measured on a 390px phone: MENU 64×27, MED/HIGH/ULTRA 41-52×27, the help
+   button 34×25, phase Ⅰ–Ⅳ and the camera pair 34×30, kit tabs 27 tall,
+   ACCEPT / CLOSE 33, GOT IT and NEW SKIRMISH 40. On a coarse pointer every
+   one of them gets the 44px floor; mouse users keep the compact plates. The
+   three mixer rows grow by 14px each, so they are re-stacked here as well,
+   otherwise the kit row would run into the phase row. (The ?touch URL switch
+   does not flip this query; test with real touch emulation.) */
+@media (pointer: coarse) {
+  #topbar button, #quality-select button,
+  #phase-select button, #cam-select button, #kit-select button,
+  #dlg-buttons button, #help-close, #wars-restart,
+  #pause-buttons button, #pause-quality button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  #phase-select { bottom: 204px; }
+  #cam-select { bottom: 270px; }
 }
 
 /* ================= FOCUS =================
@@ -1234,6 +1363,8 @@ html, body {
 #battle .pad:focus-visible,
 #wars-restart:focus-visible,
 #help-close:focus-visible,
+#pause-buttons button:focus-visible,
+#pause-quality button:focus-visible,
 .mode-card:focus-visible,
 [tabindex]:focus-visible {
   outline: none;
@@ -1242,9 +1373,11 @@ html, body {
 /* These have a :hover or ID+ID rule one step above the list, so they need their
    own line to stay on top of it. */
 #quality-select button.active:focus-visible,
+#pause-quality button.active:focus-visible,
 #phase-select button.active:focus-visible,
 #kit-select button.active:focus-visible,
-#dlg-buttons #dlg-accept:focus-visible {
+#dlg-buttons #dlg-accept:focus-visible,
+#pause-buttons #pause-resume:focus-visible {
   box-shadow: var(--gt-focus-ring);
 }
 /* On a lit face the ring inverts, otherwise it disappears into the fill.
@@ -1262,7 +1395,9 @@ html, body {
 #help-close:focus-visible,
 #wars-restart:focus-visible,
 #dlg-buttons #dlg-accept:focus-visible,
+#pause-buttons #pause-resume:focus-visible,
 #quality-select button.active:focus-visible,
+#pause-quality button.active:focus-visible,
 #phase-select button.active:focus-visible,
 #kit-select button.active:focus-visible {
   box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 4px #07090C;

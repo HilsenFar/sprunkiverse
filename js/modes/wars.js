@@ -172,6 +172,7 @@ export class WarsMode {
     this.over = null;
     this.time = 0;
     this.place = null;
+    if (this.ghost) this.ghost.visible = false;   // a match can end (or restart) mid-placement
     this._aiTick = 3;
     this._waveTimer = 40;
 
@@ -375,10 +376,30 @@ export class WarsMode {
 
   exit() {
     document.getElementById('hud-wars').classList.add('hidden');
+    this._cancelPlace();
     this._unbindInput();
     if (this.controls) this.controls.enabled = false;
     for (const h of this.ambient ?? []) h?.stop?.(0.4);
     this.ambient = [];
+  }
+
+  /** A new skirmish on the same battlefield (pause panel RESTART and the
+   *  NEW SKIRMISH button): the static world stays built, _startMatch() wipes
+   *  and re-deals the dynamic state. Never exit()+enter(): that would stop the
+   *  ambience and re-toast the intro for what is the same session. */
+  restart() {
+    this._startMatch();
+    this._buildToolbar();
+    this._statsUI();
+    document.getElementById('wars-result').classList.add('hidden');
+  }
+
+  /** main.js asks before Escape pauses: an armed placement is cancelled
+   *  instead (the toast promises "(Esc cancels)"). */
+  onEscape() {
+    if (!this.place) return false;
+    this._cancelPlace();
+    return true;
   }
 
   // ============================================================
@@ -438,7 +459,7 @@ export class WarsMode {
       if (btn.dataset.unit) this._train(btn.dataset.unit);
     };
     document.getElementById('wars-toolbar').addEventListener('click', this._onToolClick);
-    document.getElementById('wars-restart').onclick = () => { this.ctx.audio.sfx('click'); this._startMatch(); this._buildToolbar(); this._statsUI(); document.getElementById('wars-result').classList.add('hidden'); };
+    document.getElementById('wars-restart').onclick = () => { this.ctx.audio.sfx('click'); this.restart(); };
   }
 
   _unbindInput() {

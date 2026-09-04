@@ -18,7 +18,7 @@
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black" />
-<meta name="apple-mobile-web-app-title" content="Sprunkiverse" />
+<meta name="apple-mobile-web-app-title" content="Jason's Sprunki" />
 <!-- GITATO Design System v2 — must load BEFORE the surface stylesheet so the
      surface can still override it. -->
 <link rel="stylesheet" href="ds.css" />
@@ -163,10 +163,10 @@
       </div>
       <div id="battle-msg">GET READY…</div>
       <div id="battle-pads">
-        <div class="pad" data-lane="0"><span>1</span></div>
-        <div class="pad" data-lane="1"><span>2</span></div>
-        <div class="pad" data-lane="2"><span>3</span></div>
-        <div class="pad" data-lane="3"><span>4</span></div>
+        <div class="pad" data-lane="0" tabindex="0" role="button" aria-label="Pad 1"><span>1</span></div>
+        <div class="pad" data-lane="1" tabindex="0" role="button" aria-label="Pad 2"><span>2</span></div>
+        <div class="pad" data-lane="2" tabindex="0" role="button" aria-label="Pad 3"><span>3</span></div>
+        <div class="pad" data-lane="3" tabindex="0" role="button" aria-label="Pad 4"><span>4</span></div>
       </div>
     </div>
   </div>
@@ -212,6 +212,30 @@
     <h2 id="help-title">HOW TO PLAY</h2>
     <ul id="help-list"></ul>
     <button id="help-close" type="button">GOT IT</button>
+  </div>
+
+  <!-- ===== PAUSE ===== -->
+  <!-- ESC, a pad's Start button or Android back. main.js stops the mode's
+       update() while this is up; the frozen scene stays visible behind the
+       dimmed backdrop. #pause-quality mirrors #quality-select (same data-q). -->
+  <div id="pause-panel" class="hidden">
+    <div id="pause-card" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+      <h2 id="pause-title">PAUSED</h2>
+      <p id="pause-sub"></p>
+      <div id="pause-buttons">
+        <button id="pause-resume" type="button">RESUME</button>
+        <button id="pause-restart" type="button">RESTART</button>
+        <button id="pause-settings" type="button" aria-expanded="false" aria-controls="pause-quality">SETTINGS</button>
+        <button id="pause-quit" type="button">QUIT</button>
+      </div>
+      <div id="pause-quality" class="hidden">
+        <span class="ps-label">QUALITY</span>
+        <button data-q="medium" type="button">MED</button>
+        <button data-q="high" class="active" type="button">HIGH</button>
+        <button data-q="ultra" type="button">ULTRA</button>
+      </div>
+      <p id="pause-hint"></p>
+    </div>
   </div>
 </div>
 

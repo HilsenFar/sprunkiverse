@@ -247,6 +247,13 @@ export class MixerMode {
       prevCat = entry.cat;
       const card = document.createElement('div');
       card.className = 'card';
+      // keyboard: cards 11-20 have no digit shortcut, so they need focus + Enter
+      card.tabIndex = 0;
+      card.setAttribute('role', 'button');
+      card.setAttribute('aria-label', entry.name);
+      card.onkeydown = (e) => {
+        if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); this.toggleCharacter(entry.id); }
+      };
       card.dataset.id = entry.id;
       card.style.setProperty('--card-color', `#${entry.spec.color.toString(16).padStart(6, '0')}`);
       // the classic cast shows the actual original 2D sprites on the cards
@@ -634,6 +641,13 @@ export class MixerMode {
 
   clearStage() {
     for (let i = 0; i < SLOTS; i++) this._remove(i);
+  }
+
+  /** Pause panel RESTART: an empty stage. Kit, phase and camera are settings
+   *  the player picked, not part of the take, so they stay. */
+  restart() {
+    this.clearStage();
+    this._endSprunk();
   }
 
   // ---------------- input ----------------

@@ -3,7 +3,7 @@
 # A blanket `xcopy assets\` from the source once staged 73.9 MB of them, including
 # every loop under hardlab/ and drumlab/. This file makes that impossible.
 assets/loops/
-assets/sprunki/sounds/
+assets/sprunki/sounds/*.wav
 
 # Local working files that live in the source folder but are not part of the site.
 *.log

@@ -2,7 +2,7 @@
 // Bump VERSION on EVERY deploy (it is what makes clients pick up a
 // consistent new build atomically). Stale-while-revalidate on code/data
 // is the safety net if a deploy ever forgets the bump.
-const VERSION = 'sprunkiverse-v7';
+const VERSION = 'sprunkiverse-v8';
 
 // strict shell — install fails (and the old version keeps serving) if any of
 // these is missing, so list only files that always ship
@@ -36,6 +36,22 @@ const SHELL = [
 const CDN = [
   'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js',
   'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/controls/OrbitControls.js',
+  // every addon the modules import (engine.js, mixer.js, sprites3d.js) plus the
+  // files those addons pull in themselves — without them an offline launch
+  // dies on the first static import
+  'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/EffectComposer.js',
+  'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/RenderPass.js',
+  'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/UnrealBloomPass.js',
+  'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/ShaderPass.js',
+  'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/OutputPass.js',
+  'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/Pass.js',
+  'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/MaskPass.js',
+  'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/shaders/CopyShader.js',
+  'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/shaders/LuminosityHighPassShader.js',
+  'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/shaders/OutputShader.js',
+  'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/environments/RoomEnvironment.js',
+  'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/objects/Reflector.js',
+  'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/SVGLoader.js',
   './assets/sprunki/backdrop_backdrop.svg',
   './assets/sprunki/backdrop_backdropevil.svg',
   './assets/sprunki/backdrop_scary-dark.png',

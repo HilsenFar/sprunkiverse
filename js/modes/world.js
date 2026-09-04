@@ -146,6 +146,9 @@ export class WorldMode {
           rig.group.traverse((o) => { if (o.isMesh) o.castShadow = true; });
           rig.cameraRef = this.camera;
           this.scene.add(rig.group);
+          // geometries are the shared module-level set (never disposed); the
+          // materials are per-instance and go with the old rig
+          for (const k in (old.mats ?? {})) old.mats[k].dispose?.();
           this.scene.remove(old.group);
           npc.rig = rig;
         })
@@ -730,6 +733,25 @@ export class WorldMode {
     document.getElementById('touch-controls').classList.add('hidden');
   }
 
+  /** Pause panel RESTART: a fresh morning on the plaza. JASON returns to the
+   *  spawn point and the clock rewinds; fame, missions and the legend are
+   *  progress rather than a round, so they stay. The dark show, if it is on,
+   *  ends on its own when update() sees the morning clock. */
+  restart() {
+    this._closeDialogue();
+    if (this.battle) this._endBattle(false);
+    this.keys = {};
+    this._drag = null;
+    this.player.group.position.set(0, 1.2, 6);
+    this.playerVelY = 0;
+    this.grounded = true;
+    this.dayT = 0.34;
+    this.camYaw = Math.PI;
+    this.camPitch = 0.3;
+    this.camDist = 7.5;
+    this._updateMissionUI();
+  }
+
   /** Phone controls: left-thumb joystick, right-thumb jump & talk. */
   _setupTouch() {
     if (!IS_TOUCH) return;
@@ -972,6 +994,9 @@ export class WorldMode {
     document.getElementById('battle-msg').textContent = 'HIT THE PADS ON THE BEAT — GET READY…';
     document.querySelectorAll('#battle .pad').forEach((pad) => {
       pad.onclick = () => this._battleHit(+pad.dataset.lane);
+      pad.onkeydown = (e) => {
+        if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); this._battleHit(+pad.dataset.lane); }
+      };
     });
   }
 

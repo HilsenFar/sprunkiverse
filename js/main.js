@@ -68,7 +68,7 @@ const audio = new AudioEngine();
 // phones start on MED — they can always dial it up
 if (IS_TOUCH) {
   engine.setQuality('medium');
-  document.querySelectorAll('#quality-select button').forEach((b) =>
+  document.querySelectorAll('[data-q]').forEach((b) =>
     b.classList.toggle('active', b.dataset.q === 'medium'));
 }
 
@@ -98,11 +98,15 @@ async function boot() {
   setLoad(0.15, 'building the sprunkiverse…');
   await new Promise((r) => setTimeout(r, 30));
 
-  // optional custom loop kits (user audio dropped into assets/loops)
-  try {
-    const resp = await fetch('assets/loops/kits.json');
-    if (resp.ok) ui.kits = (await resp.json()).kits ?? [];
-  } catch { /* no kits — classic only */ }
+  // optional custom loop kits (user audio dropped into assets/loops). The kits
+  // never ship to the public site, so the public hosts skip the lookup instead
+  // of logging a 404 on every boot; localhost and LAN addresses still get them.
+  if (!/\.gitato\.net$/.test(location.hostname)) {
+    try {
+      const resp = await fetch('assets/loops/kits.json');
+      if (resp.ok) ui.kits = (await resp.json()).kits ?? [];
+    } catch { /* no kits — classic only */ }
+  }
 
   setLoad(0.3, 'painting portraits…');
   await new Promise((r) => setTimeout(r, 30));
@@ -116,10 +120,17 @@ async function boot() {
   $('enter-btn').onclick = async () => {
     $('enter-btn').classList.add('hidden');
     $('loading-block').classList.remove('hidden');
-    await audio.init((f, id) => setLoad(0.45 + f * 0.55, `synthesizing ${id}…`));
-    setLoad(1, 'done');
-    $('overlay').classList.add('fade');
-    showMenu();
+    try {
+      await audio.init((f, id) => setLoad(0.45 + f * 0.55, `synthesizing ${id}…`));
+      setLoad(1, 'done');
+      $('overlay').classList.add('fade');
+      showMenu();
+    } catch (e) {
+      // no retry button: audio.init opens a fresh AudioContext per call and
+      // never closes the previous one, so a retry would stack contexts
+      console.error(e);
+      $('load-status').textContent = 'Audio could not start. Reload the page.';
+    }
   };
 }
 
@@ -146,9 +157,14 @@ function selectMode(name) {
   $('hud').classList.remove('hidden');
   $('help-panel').classList.add('hidden');
   currentMode.enter();
+  armBack();
 }
 
+// every way out of a mode ends here: the pause panel closes and the Android
+// back trap is dropped, whichever of MENU / QUIT / second back press led here
 function showMenu() {
+  resumeGame();
+  disarmBack();
   if (currentMode) { currentMode.exit(); currentMode = null; }
   currentName = 'menu';
   $('hud').classList.add('hidden');
@@ -161,32 +177,141 @@ document.querySelectorAll('.mode-card').forEach((card) => {
 });
 $('btn-back').onclick = showMenu;
 
-// quality
-document.querySelectorAll('#quality-select button').forEach((btn) => {
-  btn.onclick = () => {
-    engine.setQuality(btn.dataset.q);
-    document.querySelectorAll('#quality-select button').forEach((b) =>
-      b.classList.toggle('active', b === btn));
-  };
-});
+// quality — the topbar and the pause panel both carry a [data-q] trio and
+// must show the same choice
+function setQuality(q) {
+  engine.setQuality(q);
+  document.querySelectorAll('[data-q]').forEach((b) => b.classList.toggle('active', b.dataset.q === q));
+}
+document.querySelectorAll('[data-q]').forEach((btn) => { btn.onclick = () => setQuality(btn.dataset.q); });
+
+const MODE_TITLE = {
+  menu: 'THE SPRUNKIVERSE', world: 'SPRUNKI WORLD', god: 'GOD MODE',
+  aqua: 'SEA-SPRUNKIES', mixer: 'STUDIO', wars: 'SPRUNKI WARS',
+};
 
 // help
 function showHelp() {
-  $('help-title').textContent = {
-    menu: 'THE SPRUNKIVERSE', world: 'SPRUNKI WORLD', god: 'GOD MODE',
-    aqua: 'SEA-SPRUNKIES', mixer: 'STUDIO', wars: 'SPRUNKI WARS',
-  }[currentName] ?? 'HOW TO PLAY';
+  $('help-title').textContent = MODE_TITLE[currentName] ?? 'HOW TO PLAY';
   $('help-list').innerHTML = (HELP[currentName] ?? HELP.menu).map((l) => `<li>${l}</li>`).join('');
   $('help-panel').classList.remove('hidden');
 }
 $('btn-help').onclick = showHelp;
 $('help-close').onclick = () => $('help-panel').classList.add('hidden');
 
+// ---------------- pause ----------------
+// ESC, a pad's Start button or Android back open the panel; the mode's
+// update() stops while the renderer keeps drawing the frozen scene behind it.
+// Audio runs on. RESTART is each mode's own restart(): only that mode's round,
+// never the settings the player picked.
+
+let paused = false;
+
+const PAUSE_HINT = {
+  world: 'RESTART: JASON back on the plaza, a fresh morning. Fame and missions stay.',
+  god: 'RESTART: a new tribe in the Stone Groove age.',
+  aqua: 'RESTART: the observer returns to the first view.',
+  mixer: 'RESTART: clears the stage. Kit and phase stay.',
+  wars: 'RESTART: a new skirmish.',
+};
+
+function pauseGame() {
+  if (!currentMode || paused) return;
+  paused = true;
+  $('help-panel').classList.add('hidden');
+  $('pause-sub').textContent = MODE_TITLE[currentName] ?? '';
+  $('pause-hint').textContent = PAUSE_HINT[currentName] ?? '';
+  $('pause-quality').classList.add('hidden');
+  $('pause-settings').setAttribute('aria-expanded', 'false');
+  // the HUD behind the backdrop must not take Tab focus or clicks
+  for (const el of $('hud').children) if (el.id !== 'pause-panel') el.inert = true;
+  $('pause-panel').classList.remove('hidden');
+  $('pause-resume').focus();
+}
+
+function resumeGame() {
+  if (!paused) return;
+  paused = false;
+  for (const el of $('hud').children) el.inert = false;
+  $('pause-panel').classList.add('hidden');
+}
+
+function togglePause() { if (paused) resumeGame(); else pauseGame(); }
+
+function restartMode() {
+  if (!currentMode) return;
+  resumeGame();
+  currentMode.restart();
+}
+
+$('pause-resume').onclick = resumeGame;
+$('pause-restart').onclick = restartMode;
+$('pause-settings').onclick = () => {
+  const open = $('pause-quality').classList.toggle('hidden');
+  $('pause-settings').setAttribute('aria-expanded', String(!open));
+};
+$('pause-quit').onclick = showMenu;
+// a tap on the dimmed backdrop (outside the card) resumes
+$('pause-panel').onclick = (e) => { if (e.target === e.currentTarget) resumeGame(); };
+
+// Android back: with display "standalone" there is no browser chrome, so the
+// system back button would close the app. A mode pushes one history entry;
+// the first back press pops it and pauses (and pushes again), the second
+// press quits to the menu. Every exit path drops the entry, so back at the
+// menu is the browser's own back again.
+let backArmed = false;
+let backSuppress = false;   // the popstate our own history.back() causes
+
+function armBack() {
+  if (backArmed) return;
+  try { history.pushState({ sprunki: currentName }, ''); backArmed = true; } catch { /* sandboxed: no trap */ }
+}
+
+function disarmBack() {
+  if (!backArmed) return;
+  backArmed = false;
+  backSuppress = true;
+  history.back();
+}
+
+addEventListener('popstate', () => {
+  if (backSuppress) { backSuppress = false; return; }
+  if (!backArmed || !currentMode) return;
+  backArmed = false;
+  if (paused) { showMenu(); return; }
+  pauseGame();
+  armBack();
+});
+
+// Controller: Start (standard mapping, button 9) toggles pause. The pad is
+// polled per frame, but only after one has announced itself, so the loop
+// costs nothing without a pad.
+let padSeen = false;
+let padStart = false;
+addEventListener('gamepadconnected', () => { padSeen = true; });
+
+function pollPad() {
+  if (!padSeen || !currentMode) return;
+  let down = false;
+  for (const p of navigator.getGamepads?.() ?? []) if (p?.buttons[9]?.pressed) { down = true; break; }
+  if (down && !padStart) togglePause();
+  padStart = down;
+}
+
 addEventListener('keydown', (e) => {
   if (e.code === 'Escape') {
     if (!$('help-panel').classList.contains('hidden')) { $('help-panel').classList.add('hidden'); return; }
-    if (currentMode) showMenu();
+    if (paused) { resumeGame(); return; }
+    // a mode may claim Escape for its own cancel (wars: placement); this
+    // listener was registered first, so the mode's own keydown handler never
+    // got the event — showMenu() → exit() unbound it mid-dispatch
+    if (currentMode?.onEscape?.()) return;
+    if (currentMode) pauseGame();
+    return;
   }
+  // the modes bind their keys after this listener, so a paused mode gets
+  // none of them (the mixer's 1–0 and P, the world's E, would still act)
+  if (paused) e.stopImmediatePropagation();
 });
 
 // ---------------- main loop ----------------
@@ -194,15 +319,20 @@ addEventListener('keydown', (e) => {
 const clock = new THREE.Clock();
 engine.renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.05);
-  currentMode?.update(dt);
+  pollPad();
+  if (!paused) currentMode?.update(dt);
   engine.update(dt);
 });
 
 // debug / automation hook
 window.__SPRUNKIVERSE__ = {
-  engine, audio, ui, modes, selectMode, showMenu,
+  engine, audio, ui, modes, selectMode, showMenu, pauseGame, resumeGame, restartMode,
   get mode() { return currentMode; },
   get modeName() { return currentName; },
+  get paused() { return paused; },
 };
 
-boot();
+boot().catch((e) => {
+  console.error(e);
+  $('load-status').textContent = 'Failed to load. Reload the page.';
+});

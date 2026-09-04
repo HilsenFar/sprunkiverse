@@ -130,6 +130,8 @@ export class AquariumMode {
           rig.group.position.copy(f.rig.group.position);
           rig.cameraRef = this.camera;
           this.scene.add(rig.group);
+          // shared geometries stay; the procedural rig's own materials go with it
+          for (const k in (f.rig.mats ?? {})) f.rig.mats[k].dispose?.();
           this.scene.remove(f.rig.group);
           f.rig = rig;
         }).catch(() => {});
@@ -153,6 +155,17 @@ export class AquariumMode {
     document.getElementById('hud-aqua').classList.add('hidden');
     this.ambient?.stop();
     this.voxo?.stop();
+  }
+
+  /** Pause panel RESTART: the observer's camera returns to its first view and
+   *  the school scatters afresh. There is nothing else to reset; that is the
+   *  point. */
+  restart() {
+    this.camAngle = 0;
+    for (const f of this.fish) {
+      f.rig.group.position.set(rand(-TANK.x / 2, TANK.x / 2), rand(-TANK.y / 2, TANK.y / 2), rand(-TANK.z / 2, TANK.z / 2));
+      f.vel.set(rand(-1, 1), rand(-0.3, 0.3), rand(-1, 1)).normalize().multiplyScalar(rand(2, 4));
+    }
   }
 
   update(dt) {

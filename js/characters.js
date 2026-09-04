@@ -663,7 +663,7 @@ export function createSeaSprunki(spec, { scale = 1 } = {}) {
 
   root.scale.setScalar(scale);
 
-  const rig = { group: root, spec, _t: Math.random() * 10 };
+  const rig = { group: root, spec, mats, _t: Math.random() * 10 };
   rig.update = (dt, speed = 1) => {
     rig._t += dt;
     const t = rig._t;
