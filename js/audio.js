@@ -2,8 +2,15 @@
 //  SPRUNKI 3D — Audio Engine
 //  Every loop is synthesized in-browser with an OfflineAudioContext.
 //  All loops share one tempo / key / progression so any mix works.
-//  Loops are rendered twice and the 2nd pass is extracted, so
-//  reverb & delay tails wrap around seamlessly.
+//  Each loop renders once plus its tail, and the tail is folded back
+//  onto the top, so reverb & delay tails wrap around seamlessly (the
+//  same sum the old render-twice-keep-the-2nd-pass trick produced).
+//  Loops are mono and seeded, and render in parallel lanes as soon
+//  as the page loads — no gesture needed, so ENTER barely waits.
+//
+//  ?sound=next opts into every change to how existing music sounds
+//  (exact-grid original recordings, 140 BPM horror, ...). Without it
+//  the mix sounds exactly as it always has.
 // ============================================================
 
 export const BPM = 112;
@@ -13,6 +20,12 @@ export const BEAT = 60 / BPM;                       // 0.5357 s
 export const BAR = BEAT * BEATS_PER_BAR;            // 2.1428 s
 export const LOOP_LEN = BAR * BARS;                 // 8.5714 s
 const SR = 44100;
+const LOOP_SAMPLES = Math.round(LOOP_LEN * SR);     // 378000 — exact, so loops never drift
+
+// the A/B switch for the owner's ears: ?sound=next = the new sound, default = today's
+const SOUND_NEXT = (() => {
+  try { return new URLSearchParams(location.search).get('sound') === 'next'; } catch { return false; }
+})();
 
 const midiHz = (n) => 440 * Math.pow(2, (n - 69) / 12);
 
@@ -84,13 +97,40 @@ const PHASE_MUSIC = [
 ];
 
 // ------------------------------------------------------------
+//  Seeded randomness — every render draws the same noise, so a
+//  build is reproducible and two render paths can be compared
+//  sample for sample. Same random process Math.random gave, one
+//  fixed realization of it.
+// ------------------------------------------------------------
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function seedOf(str) {                              // FNV-1a
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return h >>> 0;
+}
+
+// ------------------------------------------------------------
 //  Offline-render helpers
 // ------------------------------------------------------------
 
 function makeNoiseBuffer(ctx, seconds = 2) {
+  const rand = ctx._rand ?? Math.random;            // offline renders are seeded, realtime sfx are not
   const buf = ctx.createBuffer(1, Math.ceil(seconds * ctx.sampleRate), ctx.sampleRate);
   const d = buf.getChannelData(0);
-  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  for (let i = 0; i < d.length; i++) d[i] = rand() * 2 - 1;
   return buf;
 }
 
@@ -123,7 +163,7 @@ function hat(ctx, dest, t, gain = 0.5, open = false) {
   const g = ctx.createGain();
   env(g.gain, t, 0.001, gain, open ? 0.22 : 0.035);
   s.connect(f); f.connect(g); g.connect(dest);
-  s.start(t, Math.random()); s.stop(t + (open ? 0.3 : 0.08));
+  s.start(t, ctx._rand()); s.stop(t + (open ? 0.3 : 0.08));
 }
 
 function snare(ctx, dest, t, gain = 0.8) {
@@ -132,7 +172,7 @@ function snare(ctx, dest, t, gain = 0.8) {
   const g = ctx.createGain();
   env(g.gain, t, 0.001, gain, 0.16);
   s.connect(f); f.connect(g); g.connect(dest);
-  s.start(t, Math.random()); s.stop(t + 0.25);
+  s.start(t, ctx._rand()); s.stop(t + 0.25);
   const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.setValueAtTime(190, t);
   const og = ctx.createGain();
   env(og.gain, t, 0.001, gain * 0.5, 0.09);
@@ -147,7 +187,7 @@ function clap(ctx, dest, t, gain = 0.7) {
     const g = ctx.createGain();
     env(g.gain, t + dt, 0.001, gain * (dt === 0.038 ? 0.9 : 0.45), dt === 0.038 ? 0.24 : 0.02);
     s.connect(f); f.connect(g); g.connect(dest);
-    s.start(t + dt, Math.random()); s.stop(t + dt + 0.3);
+    s.start(t + dt, ctx._rand()); s.stop(t + dt + 0.3);
   }
 }
 
@@ -234,8 +274,9 @@ function voice(ctx, dest, t, freq, dur, vowelSeq, gain = 0.5, vibHz = 5.2) {
 }
 
 // ------------------------------------------------------------
-//  Loop builders — each writes TWO passes of the pattern; the
-//  renderer extracts the second pass so tails wrap seamlessly.
+//  Loop builders — each writes ONE pass of the pattern from t0;
+//  renderLoop() folds whatever rings past the loop end back onto
+//  the top so tails wrap seamlessly.
 // ------------------------------------------------------------
 
 const LOOPS = {
@@ -465,7 +506,7 @@ const LOOPS = {
         const g = ctx.createGain();
         env(g.gain, tt, 0.004, 0.28 * (1 - d * 0.25), 0.15);
         s.connect(f); f.connect(g); g.connect(out);
-        s.start(tt, Math.random()); s.stop(tt + 0.25);
+        s.start(tt, ctx._rand()); s.stop(tt + 0.25);
       });
     }
   },
@@ -483,7 +524,7 @@ const LOOPS = {
       g.gain.linearRampToValueAtTime(0.15, bt + BEAT * 3.9);
       g.gain.linearRampToValueAtTime(0.0001, bt + BEAT * 4);
       s.connect(f); f.connect(g); g.connect(out);
-      s.start(bt + BEAT * 2, Math.random()); s.stop(bt + BEAT * 4 + 0.05);
+      s.start(bt + BEAT * 2, ctx._rand()); s.stop(bt + BEAT * 4 + 0.05);
     }
   },
   sun(ctx, out, t0, M = PHASE_MUSIC[0]) {
@@ -580,13 +621,185 @@ const LOOPS = {
 };
 
 // ------------------------------------------------------------
+//  Rendering
+// ------------------------------------------------------------
+
+// Only these two feed a delay line back into itself; their echoes ring on
+// for a whole loop, so they keep a full loop of tail (all the old second
+// pass ever gave them). Everything else falls silent within ~0.4 s of the
+// loop end, so a second of tail is ample.
+const FEEDBACK_LOOPS = new Set(['chime', 'echo']);
+const TAIL_SAMPLES = SR;
+
+// thump and tunner end on kicks that ring over the loop point, and a kick's
+// pitch sweep shifts with its 128-frame block alignment, so their tail must
+// come from a pass where the old first pass sat to match bit for bit. They
+// are only kicks — the two cheapest builders — so both passes, rendered the
+// old way, cost next to nothing.
+const TWO_PASS_LOOPS = new Set(['thump', 'tunner']);
+
+// the loops SPRUNKI WORLD, GOD MODE, SEA-SPRUNKIES and WARS play render first
+const ESSENTIAL = ['thump', 'boom', 'chime', 'nova', 'voxo', 'drift'];
+
+const PHASE_RATES = [1, 0.97, 0.92, 0.85];
+const PHASE_CUTS = [18000, 7500, 3200, 1300];
+const PHASE_WETS = [0.22, 0.28, 0.38, 0.5];
+
+/** Render one classic loop for a phase: mono, seeded, exactly LOOP_SAMPLES long. */
+async function renderLoop(id, phase) {
+  const L = LOOP_SAMPLES;
+  const twoPass = TWO_PASS_LOOPS.has(id);
+  const T = twoPass ? 0 : FEEDBACK_LOOPS.has(id) ? L : TAIL_SAMPLES;
+  // mono: every builder is (noise, oscillators, filters, delays, no panner),
+  // and a mono source up-mixes to L = R — stereo only doubled the memory
+  const off = new OfflineAudioContext(1, 2 * L + T, SR);
+  off._rand = mulberry32(seedOf(`${id}:${phase}`));
+  off._noise = makeNoiseBuffer(off, 2);
+  const cut = off.createBuffer(1, L, SR);
+  const out = off.createGain();
+  out.connect(off.destination);
+  // The pattern plays from t0 = LOOP_LEN, exactly where the old second pass
+  // sat. Web Audio's output depends on where an event lands against its
+  // 128-frame blocks and on the float rounding of its time (a kick's sweep,
+  // a one-sample gain step), and LOOP_SAMPLES is not a multiple of 128 — so
+  // only the same t0 gives back the loop bit for bit. Rendering is suspended
+  // until just before it, so the silent first loop costs next to nothing
+  // (an engine without offline suspend() just schedules the notes ahead).
+  let failed = null;
+  const build = (t0) => {
+    try { LOOPS[id](off, out, t0, PHASE_MUSIC[phase - 1]); } catch (e) { failed = e; }
+  };
+  let deferred = false;
+  if (twoPass) build(0);
+  else if (typeof off.suspend === 'function') {
+    try {
+      off.suspend((Math.floor(L / 128) * 128) / SR).then(
+        () => { build(LOOP_LEN); return off.resume(); },
+        () => build(LOOP_LEN),   // refused after all: schedule now, the notes are still ahead of the render
+      );
+      deferred = true;
+    } catch { /* no offline suspend here */ }
+  }
+  if (!deferred) build(LOOP_LEN);
+  const r = (await off.startRendering()).getChannelData(0);
+  if (failed) throw failed;
+  // this cycle's tail rings into the next one: fold it onto the top. The
+  // graph is linear, so this is the same sum the old render-twice produced.
+  for (let i = 0; i < T; i++) r[L + i] += r[2 * L + i];
+  cut.getChannelData(0).set(r.subarray(L, 2 * L));
+  return cut;
+}
+
+// Offline renders and decodes each run on their own thread, so a few lanes
+// keep more than one core busy. The queue is live: callers may reorder it
+// (the ids someone is listening to jump ahead) or empty it (abandon a job).
+// Workers must not throw.
+async function drain(queue, lanes, worker) {
+  const lane = async () => { while (queue.length) await worker(queue.shift()); };
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(lanes, queue.length)) }, lane));
+}
+const renderLanes = () => Math.min(4, Math.max(2, (navigator.hardwareConcurrency || 4) - 2));
+const DECODE_LANES = 6;
+
+function makeImpulse(ctx, seconds, decay) {
+  const rand = mulberry32(seedOf('reverb'));        // the same room every boot (and in a bounce)
+  const len = Math.ceil(seconds * ctx.sampleRate);
+  const buf = ctx.createBuffer(2, len, ctx.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = buf.getChannelData(ch);
+    for (let i = 0; i < len; i++) {
+      d[i] = (rand() * 2 - 1) * Math.pow(1 - i / len, decay);
+    }
+  }
+  return buf;
+}
+
+function makeCompressor(ctx) {
+  const comp = ctx.createDynamicsCompressor();
+  comp.threshold.value = -14; comp.knee.value = 8;
+  comp.ratio.value = 3.5; comp.attack.value = 0.004; comp.release.value = 0.22;
+  return comp;
+}
+
+/** The whole-bar count of a take that needs the least tempo-stretch (custom kits). */
+function fitBars(D, barLen, cat) {
+  const relaxed = cat === 'voice' || cat === 'fx';
+  const lo = relaxed ? 0.75 : 0.9;
+  const hi = relaxed ? 1.3 : 1.12;
+  let best = null;
+  for (let N = 1; N <= 16; N++) {
+    const rate = D / (N * barLen);
+    if (rate >= lo && rate <= hi) {
+      const dev = Math.abs(1 - rate);
+      if (!best || dev < best.dev) best = { N, rate, dev };
+    }
+  }
+  return best;
+}
+
+// One exact loop of L samples cut from `raw` (from sample `skip` on), at the
+// take's own rate: no stretch, no pitch change. A take longer than the loop
+// folds its overflow back onto the top — the mod restarts every sound once
+// per period and lets the previous one ring on, so bar 1 carries the last
+// take's tail. Whatever still rings after two periods is cut (Scratch
+// restarts that same sound there), with a short fade so the cut cannot
+// click. A take shorter than the loop is padded with silence.
+function gridLoop(ctx, raw, skip, L) {
+  const out = ctx.createBuffer(raw.numberOfChannels, L, raw.sampleRate);
+  const fade = Math.round(0.025 * raw.sampleRate);
+  for (let c = 0; c < raw.numberOfChannels; c++) {
+    const x = raw.getChannelData(c).subarray(skip);
+    const o = out.getChannelData(c);
+    o.set(x.subarray(0, Math.min(L, x.length)));
+    const over = Math.min(L, x.length - L);
+    const cut = x.length > 2 * L;
+    for (let i = 0; i < over; i++) {
+      o[i] += x[L + i] * (cut && i >= L - fade ? (L - i) / fade : 1);
+    }
+  }
+  return out;
+}
+
+/** 16-bit PCM WAV from Float32 channels. */
+function encodeWav(chans, sampleRate) {
+  const n = chans[0].length, nc = chans.length;
+  const bytes = n * nc * 2;
+  const v = new DataView(new ArrayBuffer(44 + bytes));
+  const str = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  str(0, 'RIFF'); v.setUint32(4, 36 + bytes, true); str(8, 'WAVE');
+  str(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, nc, true);
+  v.setUint32(24, sampleRate, true); v.setUint32(28, sampleRate * nc * 2, true);
+  v.setUint16(32, nc * 2, true); v.setUint16(34, 16, true);
+  str(36, 'data'); v.setUint32(40, bytes, true);
+  let o = 44;
+  for (let i = 0; i < n; i++) {
+    for (let c = 0; c < nc; c++) {
+      const s = Math.max(-1, Math.min(1, chans[c][i]));
+      v.setInt16(o, Math.round(s < 0 ? s * 0x8000 : s * 0x7fff), true);
+      o += 2;
+    }
+  }
+  return new Blob([v.buffer], { type: 'audio/wav' });
+}
+
+// Sound effects: the minimum gap between two triggers of the same effect.
+// Identical sounds closer than this only flam; the long heavy ones would
+// stack into mud and pump the compressor (ten DIVAs firing at once).
+const SFX_GAP = {
+  meteor: 0.2, boomhit: 0.12, zap: 0.15, thunder: 0.3, plague: 0.3,
+  phasedown: 0.3, phaseup: 0.3, win: 0.2, lose: 0.2, bless: 0.1,
+};
+const SFX_GAP_DEFAULT = 0.03;
+const SFX_VOICES = 24;                              // live sfx calls at once
+
+// ------------------------------------------------------------
 //  Engine
 // ------------------------------------------------------------
 
 export class AudioEngine {
   constructor() {
     this.ctx = null;
-    this.buffers = new Map();      // id -> AudioBuffer (classic synth kit)
+    this.buffers = new Map();      // id -> AudioBuffer (classic synth kit, phase Ⅰ)
     this.channels = new Map();     // id -> { source, gain, muted }
     this.epoch = null;             // ctx time of "bar 1 beat 1"
     this.analyser = null;
@@ -601,89 +814,299 @@ export class AudioEngine {
     this.phase = 1;
     this.rate = 1;                 // global playback rate (phase-driven)
     this._musicalSources = new Set();
+    this._raws = new Set();        // raw loops (ambience, bonus) — see playLoopRaw
     this._drone = null;
     this._droneBufs = new Map();
-    // re-composed classic loops per phase (lazy-rendered)
-    this.phaseBuffers = [null, null, null, null];
-    this._phaseRenders = [null, null, null, null];
+    // re-composed classic loops per phase; a set fills in as its loops land
+    this.phaseBuffers = [this.buffers, null, null, null];
+    this._phaseJobs = [null, null, null, null];
     // the original mod recordings (normal + horror sets)
     this.original = null;
     this._origCache = null;
     this._origLoading = null;
+    this._decoders = new Map();    // sample rate -> OfflineAudioContext used only to decode
+    // boot: prerender needs no context; start opens it on the ENTER click
+    this._prerender = null;
+    this._started = null;
+    this._progress = new Set();
+    this._lastId = null;
+    // the pause menu and a hidden tab both silence the context
+    this._userPaused = false;
+    // mix levels as the sliders show them (0..1)
+    this._vol = { master: 1, music: 1, sfx: 1, muted: false };
+    this._sfxLast = new Map();
+    this._sfxLive = 0;
+    this._soundNext = SOUND_NEXT;
   }
 
-  async init(onProgress = () => {}) {
-    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
-    await this.ctx.resume();
+  /**
+   * ?sound=next — every change to how existing music sounds sits behind
+   * this. Flipping it at runtime takes effect on the next setPhase / SYNC,
+   * and the recordings follow the next time the SPRUNKI kit is picked.
+   */
+  get soundNext() { return this._soundNext; }
+  set soundNext(on) {
+    on = !!on;
+    if (on === this._soundNext) return;
+    this._soundNext = on;
+    this._origCache = null;        // conformed per flavour; the service worker keeps the mp3s
+    this._routeSfx();
+  }
 
-    // master chain: sum -> [dry + reverb] -> compressor -> analyser -> out
-    const ctx = this.ctx;
-    this.sum = ctx.createGain();
-    this.master = ctx.createGain(); this.master.gain.value = 0.9;
-    const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -14; comp.knee.value = 8;
-    comp.ratio.value = 3.5; comp.attack.value = 0.004; comp.release.value = 0.22;
-    this.analyser = ctx.createAnalyser();
-    this.analyser.fftSize = 1024;
-    this.analyser.smoothingTimeConstant = 0.78;
-    this._freq = new Uint8Array(this.analyser.frequencyBinCount);
+  // ----------------------------------------------------------
+  //  Boot
+  // ----------------------------------------------------------
 
-    this.reverb = ctx.createConvolver();
-    this.reverb.buffer = this._makeImpulse(2.4, 2.6);
-    const wet = ctx.createGain(); wet.gain.value = 0.22;
-    this.wetGain = wet;
+  /**
+   * Synthesize the classic loops. Uses offline contexts only, so the shell
+   * runs it at page load, before the ENTER click. Idempotent (same promise
+   * on repeat calls); a failed run can be retried and keeps what rendered.
+   * onProgress(fraction, id) fires as each loop lands.
+   */
+  prerender(onProgress) {
+    this._listen(onProgress);
+    if (!this._prerender) {
+      const ids = [...ESSENTIAL, ...Object.keys(LOOPS).filter((id) => !ESSENTIAL.includes(id))];
+      this._prerender = (async () => {
+        const failed = [];
+        await drain(ids.filter((id) => !this.buffers.has(id)), renderLanes(), async (id) => {
+          try {
+            this.buffers.set(id, await renderLoop(id, 1));
+            this._report(id);
+          } catch (e) {
+            failed.push(id);
+            console.warn('loop render failed:', id, e);
+          }
+        });
+        if (failed.length) throw new Error(`could not render ${failed.join(', ')}`);
+        this._progress.clear();
+        return this.buffers;
+      })();
+      this._prerender.catch(() => { this._prerender = null; });
+    }
+    return this._prerender;
+  }
 
+  /**
+   * Open the AudioContext and the master chain — call it from the ENTER
+   * click (a context needs a gesture to run), then it waits for the
+   * prerender. Idempotent and retryable: a retry reuses the context.
+   */
+  start(onProgress) {
+    this._listen(onProgress);
+    if (!this._started) {
+      this._started = (async () => {
+        if (!this.ctx) this._openContext();
+        this._wake();
+        await this.prerender();
+      })();
+      this._started.catch(() => { this._started = null; });
+    }
+    return this._started;
+  }
+
+  /** Older name for start(). */
+  init(onProgress) { return this.start(onProgress); }
+
+  _listen(fn) {
+    if (typeof fn !== 'function') return;
+    // a late listener catches up to where the render already is
+    const f = this.buffers.size / Object.keys(LOOPS).length;
+    if (f > 0) fn(f, this._lastId);
+    if (f < 1) this._progress.add(fn);
+  }
+
+  _report(id) {
+    this._lastId = id;
+    const f = this.buffers.size / Object.keys(LOOPS).length;
+    for (const fn of this._progress) {
+      try { fn(f, id); } catch (e) { console.warn(e); }
+    }
+  }
+
+  _openContext() {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    // music: sum -> phaseLP -> [dry + reverb] -> music volume -> master -> compressor -> master volume -> out
+    // sfx:   sfxBus (sfx volume) -> sfxLP -> [master + the shared reverb] — see _routeSfx
+    const sum = ctx.createGain();
     // phase lowpass — wide open in phase 1, chokes the mix in darker phases
-    this.phaseLP = ctx.createBiquadFilter();
-    this.phaseLP.type = 'lowpass';
-    this.phaseLP.frequency.value = 18000;
-    this.phaseLP.Q.value = 0.4;
-
-    this.sum.connect(this.phaseLP);
-    this.phaseLP.connect(this.master);
-    this.phaseLP.connect(this.reverb); this.reverb.connect(wet); wet.connect(this.master);
-    this.master.connect(comp); comp.connect(this.analyser); this.analyser.connect(ctx.destination);
-
-    // Render every loop offline
-    const ids = Object.keys(LOOPS);
-    for (let i = 0; i < ids.length; i++) {
-      this.buffers.set(ids[i], await this._renderLoop(LOOPS[ids[i]], PHASE_MUSIC[0]));
-      onProgress((i + 1) / ids.length, ids[i]);
-    }
-    this.phaseBuffers[0] = this.buffers;
+    const phaseLP = ctx.createBiquadFilter();
+    phaseLP.type = 'lowpass';
+    phaseLP.frequency.value = 18000;
+    phaseLP.Q.value = 0.4;
+    const reverb = ctx.createConvolver();
+    reverb.buffer = makeImpulse(ctx, 2.4, 2.6);
+    const wet = ctx.createGain(); wet.gain.value = 0.22;
+    const mix = ctx.createGain();                 // dry + wet music, before the player's volume
+    const musicVol = ctx.createGain();
+    const master = ctx.createGain(); master.gain.value = 0.9;
+    const comp = makeCompressor(ctx);
+    const masterVol = ctx.createGain();
+    const sfxBus = ctx.createGain();
+    sum.connect(phaseLP);
+    phaseLP.connect(mix);
+    phaseLP.connect(reverb); reverb.connect(wet); wet.connect(mix);
+    mix.connect(musicVol); musicVol.connect(master);
+    // the effects' own copy of the phase lowpass (setPhase moves both)
+    const sfxLP = ctx.createBiquadFilter();
+    sfxLP.type = 'lowpass';
+    sfxLP.frequency.value = 18000;
+    sfxLP.Q.value = 0.4;
+    master.connect(comp); comp.connect(masterVol); masterVol.connect(ctx.destination);
+    // The visuals read the music alone, at the level they always read it:
+    // a twin of the master stage (0.9 and the same compressor) fed only by
+    // the music, before the volume sliders. UI pops no longer spike the EQ
+    // wall, and turning the sound down does not stop the dancing.
+    const tap = ctx.createGain(); tap.gain.value = 0.9;
+    const tapComp = makeCompressor(ctx);
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 1024;
+    analyser.smoothingTimeConstant = 0.78;
+    mix.connect(tap); tap.connect(tapComp); tapComp.connect(analyser);   // an analyser may end a chain
+    this.sum = this.musicBus = sum;
+    this.phaseLP = phaseLP;
+    this.reverb = reverb;
+    this.wetGain = wet;
+    this.master = master;
+    this.sfxBus = sfxBus;
+    this._sfxLP = sfxLP;
+    this._musicVol = musicVol;
+    this._masterVol = masterVol;
+    this.analyser = analyser;
+    this._freq = new Uint8Array(analyser.frequencyBinCount);
+    this.ctx = ctx;
+    this._routeSfx();
+    this._applyVolume(true);
   }
 
-  _makeImpulse(seconds, decay) {
-    const len = Math.ceil(seconds * this.ctx.sampleRate);
-    const buf = this.ctx.createBuffer(2, len, this.ctx.sampleRate);
-    for (let ch = 0; ch < 2; ch++) {
-      const d = buf.getChannelData(ch);
-      for (let i = 0; i < len; i++) {
-        d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay);
+  // Today's sound: the effects sat in the music's phase lowpass and reverb,
+  // so a dark phase muffles the thunder and every pop has a room tail. They
+  // keep that colour on their own branch — the SFX slider, and the visuals'
+  // analyser, still see them apart from the music. ?sound=next plays them
+  // dry and unfiltered.
+  _routeSfx() {
+    const { sfxBus, _sfxLP: lp } = this;
+    if (!sfxBus) return;
+    try { sfxBus.disconnect(); lp.disconnect(); } catch { /* not yet wired */ }
+    if (this._soundNext) {
+      sfxBus.connect(this.master);
+      return;
+    }
+    sfxBus.connect(lp);
+    lp.connect(this.master);
+    lp.connect(this.reverb);
+  }
+
+  // Resume the context and claim the iOS audio session. Inside the ENTER
+  // click this just works; without a gesture yet (?autostart), or after iOS
+  // left the context 'interrupted' (a call, Siri), the next touch does it.
+  _wake() {
+    this._setupSession();
+    this._applyRunState();
+    if (this._woken) return;
+    this._woken = true;
+    const kick = () => {
+      this._setupSession();
+      const s = this.ctx?.state;
+      if (s && s !== 'running' && s !== 'closed' && !this._userPaused && !document.hidden) {
+        this.ctx.resume().catch(() => {});
       }
+    };
+    for (const type of ['pointerdown', 'keydown', 'touchend']) {
+      addEventListener(type, kick, { capture: true, passive: true });
     }
-    return buf;
+    document.addEventListener('visibilitychange', () => this._applyRunState());
   }
 
-  async _renderLoop(builder, M = PHASE_MUSIC[0]) {
-    // render 2 passes, keep the 2nd → seamless tails
-    const total = LOOP_LEN * 2;
-    const off = new OfflineAudioContext(2, Math.ceil(total * SR), SR);
-    off._noise = makeNoiseBuffer(off, 2);
-    const out = off.createGain();
-    out.connect(off.destination);
-    builder(off, out, 0, M);
-    builder(off, out, LOOP_LEN, M);
-    const full = await off.startRendering();
-    const loopSamples = Math.round(LOOP_LEN * SR);
-    const cut = this.ctx.createBuffer(2, loopSamples, SR);
-    const srcOffset = loopSamples; // start of pass 2
-    for (let ch = 0; ch < 2; ch++) {
-      const src = full.getChannelData(ch);
-      cut.copyToChannel(src.subarray(srcOffset, srcOffset + loopSamples), ch);
+  // One place decides whether sound runs: not while the player has the game
+  // paused, not while the page is hidden. Suspending freezes currentTime, so
+  // every loop, beatPos and battle cue picks up exactly where it stopped.
+  // resume()/suspend() queue in order, so the last call always wins.
+  _applyRunState() {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state === 'closed') return;
+    const run = !this._userPaused && !document.hidden;
+    (run ? ctx.resume() : ctx.suspend()).catch(() => {});
+    const el = this._keepAlive;
+    if (el && this._sessionDone) {
+      if (run) el.play().catch(() => {}); else el.pause();
     }
-    return cut;
   }
+
+  // iPhones put Web Audio in the 'ambient' session, which the ring/silent
+  // switch mutes — and most phones sit on silent. Ask for 'playback' (Safari
+  // 16.4+); older iOS only switches once a media element plays, so a silent
+  // looping <audio> does it. 'playback' pauses the player's own music app
+  // while the game runs, which suits a music game.
+  _setupSession() {
+    if (this._sessionDone) return;
+    try {
+      if (navigator.audioSession) {
+        navigator.audioSession.type = 'playback';
+        this._sessionDone = true;
+        return;
+      }
+    } catch { /* read-only on some builds — fall through */ }
+    const iOS = /iP(hone|ad|od)/.test(navigator.userAgent)
+      || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
+    if (!iOS) { this._sessionDone = true; return; }
+    if (!this._keepAlive) {
+      const el = new Audio(URL.createObjectURL(encodeWav([new Float32Array(4000)], 8000)));
+      el.loop = true;
+      el.setAttribute('playsinline', '');
+      this._keepAlive = el;
+    }
+    this._keepAlive.play()
+      .then(() => { this._sessionDone = true; })
+      .catch(() => { /* needs a gesture — the next touch retries */ });
+  }
+
+  /** Pause menu: freeze every sound in place. */
+  pause() {
+    this._userPaused = true;
+    this._applyRunState();
+  }
+
+  /** Back from the pause menu: everything carries on, in sync. */
+  resume() {
+    this._userPaused = false;
+    this._applyRunState();
+  }
+
+  /**
+   * Mix levels as the sliders show them, 0..1 each (squared into gain, so
+   * half-way reads about half as loud). `muted` silences the output and
+   * keeps the levels. Safe before start(): applied when the context opens.
+   */
+  setVolume({ master, music, sfx, muted } = {}) {
+    const v = this._vol;
+    const lvl = (x, d) => (Number.isFinite(x) ? Math.max(0, Math.min(1, x)) : d);
+    if (master !== undefined) v.master = lvl(master, v.master);
+    if (music !== undefined) v.music = lvl(music, v.music);
+    if (sfx !== undefined) v.sfx = lvl(sfx, v.sfx);
+    if (muted !== undefined) v.muted = !!muted;
+    this._applyVolume();
+  }
+
+  getVolume() { return { ...this._vol }; }
+
+  _applyVolume(instant = false) {
+    if (!this.ctx) return;
+    const v = this._vol;
+    const t = this.ctx.currentTime;
+    const set = (param, x) => {
+      if (instant) { param.value = x; return; }
+      param.cancelScheduledValues(t);
+      param.setTargetAtTime(x, t, 0.03);
+    };
+    set(this._masterVol.gain, v.muted ? 0 : v.master * v.master);
+    set(this._musicVol.gain, v.music * v.music);
+    set(this.sfxBus.gain, v.sfx * v.sfx);
+  }
+
+  // ----------------------------------------------------------
+  //  Clock
+  // ----------------------------------------------------------
 
   get now() { return this.ctx.currentTime; }
 
@@ -693,16 +1116,57 @@ export class AudioEngine {
     return Math.max(0, ((this.now - this.epoch) * this.rate) / this.beatDur);
   }
 
+  /**
+   * Seconds between ctx.currentTime and the speaker: the graph's base
+   * latency plus the device's output latency (tens of ms on a desktop,
+   * 150-250 ms over Bluetooth).
+   */
+  get outputLatency() {
+    const c = this.ctx;
+    if (!c) return 0;
+    const l = (c.outputLatency || 0) + (c.baseLatency || 0);
+    return Number.isFinite(l) ? Math.min(0.5, Math.max(0, l)) : 0;
+  }
+
+  /** beatPos as the player HEARS it — judge rhythm input and sync visuals on this. */
+  get heardBeatPos() {
+    if (this.epoch === null || !this.ctx) return 0;
+    return Math.max(0, ((this.now - this.outputLatency - this.epoch) * this.rate) / this.beatDur);
+  }
+
+  /** Real seconds per beat right now (the session tempo at the phase's rate). */
+  get secPerBeat() { return this.beatDur / this.rate; }
+
+  // ----------------------------------------------------------
+  //  Channels
+  // ----------------------------------------------------------
+
   _getBuffer(id) {
     if (this.kit?.loops.has(id)) return this.kit.loops.get(id);
-    if (this.original) {
-      // original recordings: the horror set takes over at phase Ⅲ+
-      const map = this.phase >= 3 ? this.original.horror : this.original.normal;
-      const b = map.get(id) ?? this.original.normal.get(id);
-      if (b) return b;
+    const o = this.original;
+    if (o) {
+      // the recordings never fall back to a synth loop (another tempo grid);
+      // a take that failed to load stays silent
+      if (o.next) {
+        if (o.live !== 'horror') return o.normal.get(id) ?? null;
+        // on the 140 BPM grid a missing horror take sits out instead of
+        // playing its 100 BPM normal take against everyone
+        return o.horror.get(id) ?? (o.normal.has(id) ? this._silence(o) : null);
+      }
+      // the horror set takes over at phase Ⅲ+ (the normal take stands in while it loads)
+      if (this.phase >= 3) return o.horror.get(id) ?? o.normal.get(id) ?? null;
+      return o.normal.get(id) ?? null;
     }
     // classic ids resolve to the current phase's re-composed variant when available
-    return this.phaseBuffers[this.phase - 1]?.get(id) ?? this.buffers.get(id);
+    return this.phaseBuffers[this.phase - 1]?.get(id) ?? this.buffers.get(id) ?? null;
+  }
+
+  /** Whether `id` can sound in the current session (the Studio greys the rest). */
+  hasSound(id) {
+    if (this.kit) return this.kit.loops.has(id);
+    const o = this.original;
+    if (o) return o.normal.has(id) || o.horror.has(id);
+    return !!LOOPS[id];
   }
 
   get playing() { return this.channels.size > 0; }
@@ -717,19 +1181,22 @@ export class AudioEngine {
    * mid-phrase.
    */
   play(id) {
-    if (this.channels.has(id)) return;
+    if (this.channels.has(id) || !this.ctx) return;
     const buf = this._getBuffer(id);
     if (!buf) return;
     const ctx = this.ctx;
     const now = ctx.currentTime;
     const dur = buf.duration;
-    let startAt;
+    let startAt, offset = 0;
     if (this.epoch === null || this.channels.size === 0) {
       startAt = now + 0.03;
       this.epoch = startAt;
     } else {
       const M = Math.max(0, (now + 0.05 - this.epoch) * this.rate);   // musical pos (buffer-seconds)
-      startAt = this.epoch + (Math.ceil(M / dur) * dur) / this.rate;
+      const q = this._entryStep(dur);
+      const k = Math.ceil(M / q);
+      startAt = this.epoch + (k * q) / this.rate;
+      offset = (k % Math.round(dur / q)) * q;                          // 0 unless a take spans several steps
     }
     const source = ctx.createBufferSource();
     source.buffer = buf; source.loop = true;
@@ -743,22 +1210,44 @@ export class AudioEngine {
     analyser.fftSize = 256;
     analyser.smoothingTimeConstant = 0.35;
     source.connect(gain); gain.connect(analyser); analyser.connect(this.sum);
-    source.start(startAt, 0);
+    source.start(startAt, offset);
     this._musicalSources.add(source);
     source.onended = () => this._musicalSources.delete(source);
-    this.channels.set(id, { source, gain, analyser, levelBuf: new Uint8Array(analyser.fftSize), muted: false, startAt });
+    this.channels.set(id, {
+      source, gain, analyser, levelBuf: new Uint8Array(analyser.fftSize), muted: false, startAt, startOffset: offset,
+    });
+    this._wantVariant(id);
+  }
+
+  // Entry grid for a loop of `dur` buffer-seconds: its own length — except
+  // the exact-grid originals (?sound=next), which enter on the mod's period
+  // (2 bars, 4 in horror) so a longer take (OWAKCX's 8-bar horror) joins on
+  // the half that is playing, the way the mod's alternating takes do.
+  _entryStep(dur) {
+    const o = this.original;
+    if (!o?.next) return dur;
+    const q = o.live === 'horror' ? o.horrorPeriod : o.period;
+    const n = Math.round(dur / q);
+    return n > 1 && Math.abs(dur - n * q) < 0.002 ? q : dur;
   }
 
   /** The SYNC button: restart every active loop from the top, together, now. */
   resync() {
+    return this._restartAll(null);
+  }
+
+  // Restart every loop from the top, together, at t. `set` swaps buffers on
+  // the way: how the exact-grid originals jump between their 100 and 140 BPM
+  // sets (?sound=next) — the mod cuts over rather than crossfading.
+  _restartAll(set) {
     if (!this.ctx || this.channels.size === 0) return false;
     const ctx = this.ctx;
     const now = ctx.currentTime;
     const t = now + 0.08;
     this.epoch = t;
-    for (const ch of this.channels.values()) {
+    for (const [id, ch] of this.channels) {
       const src = ctx.createBufferSource();
-      src.buffer = ch.source.buffer;
+      src.buffer = set?.get(id) ?? ch.source.buffer;
       src.loop = true;
       src.playbackRate.value = this.rate;
       const g = ctx.createGain();
@@ -781,21 +1270,28 @@ export class AudioEngine {
       ch.source = src;
       ch.gain = g;
       ch.startAt = t;
+      ch.startOffset = 0;
     }
     // raw texture loops (ambience, bonus) re-anchor to the new grid too
-    for (const raw of this._raws ?? []) {
-      const src = ctx.createBufferSource();
-      src.buffer = raw.source.buffer;
-      src.loop = true;
-      src.playbackRate.value = this.rate;
-      src.connect(raw.gain);
-      src.start(t, 0);
-      this._musicalSources.add(src);
-      src.onended = () => this._musicalSources.delete(src);
-      const os = raw.source;
-      try { os.stop(t + 0.1); } catch { /* */ }
-      os.onended = () => this._musicalSources.delete(os);
-      raw.source = src;
+    for (const raw of this._raws) {
+      const buf = set?.get(raw.id) ?? raw.source.buffer;
+      const voice = this._rawVoice(raw, buf);
+      if (this.soundNext) {
+        // crossfade like the channels — no 100 ms of doubled SPRUNK lead
+        voice.srcGain.gain.setValueAtTime(0.0001, now);
+        voice.srcGain.gain.linearRampToValueAtTime(1, t + 0.06);
+        this._retireRawVoice(raw, now, t, t + 0.1);
+      } else {
+        const os = raw.source, og = raw.srcGain;
+        try { os.stop(t + 0.1); } catch { /* */ }
+        os.onended = () => {
+          this._musicalSources.delete(os);
+          try { og.disconnect(); } catch { /* */ }
+        };
+      }
+      voice.source.start(t, 0);
+      raw.source = voice.source;
+      raw.srcGain = voice.srcGain;
     }
     return true;
   }
@@ -848,6 +1344,7 @@ export class AudioEngine {
   // ----------------------------------------------------------
 
   playLoopRaw(id, gain = 0.5) {
+    if (!this.ctx) return null;
     const buf = this._getBuffer(id);
     if (!buf) return null;
     const ctx = this.ctx;
@@ -855,18 +1352,15 @@ export class AudioEngine {
     if (this.epoch === null) this.epoch = t;
     const dur = buf.duration;
     const offset = (((t - this.epoch) * this.rate) % dur + dur) % dur;
-    const source = ctx.createBufferSource();
-    source.buffer = buf; source.loop = true;
-    source.playbackRate.value = this.rate;
-    const g = ctx.createGain();
+    const g = ctx.createGain();                      // the handle's level
     g.gain.setValueAtTime(0.0001, t);
     g.gain.linearRampToValueAtTime(gain, t + 0.4);
-    source.connect(g); g.connect(this.sum);
-    source.start(t, offset);
-    this._musicalSources.add(source);
-    source.onended = () => this._musicalSources.delete(source);
-    const raw = { source, gain: g };
-    (this._raws ??= new Set()).add(raw);
+    g.connect(this.sum);
+    const raw = { id, gain: g, source: null, srcGain: null };
+    Object.assign(raw, this._rawVoice(raw, buf));
+    raw.source.start(t, offset);
+    this._raws.add(raw);
+    this._wantVariant(id, true);
     let alive = true;
     return {
       setGain: (v, ramp = 0.15) => {
@@ -896,6 +1390,50 @@ export class AudioEngine {
     };
   }
 
+  // One playing voice of a raw loop: source -> its own fader -> the raw's
+  // level (the handle's setGain). Swaps and SYNC crossfade on the fader.
+  _rawVoice(raw, buf) {
+    const ctx = this.ctx;
+    const source = ctx.createBufferSource();
+    source.buffer = buf; source.loop = true;
+    source.playbackRate.value = this.rate;
+    const srcGain = ctx.createGain();
+    source.connect(srcGain); srcGain.connect(raw.gain);
+    this._musicalSources.add(source);
+    source.onended = () => this._musicalSources.delete(source);
+    return { source, srcGain };
+  }
+
+  // Fade a raw's current voice from `from` down by `to`, stop it at `end`.
+  _retireRawVoice(raw, from, to, end) {
+    const og = raw.srcGain, os = raw.source;
+    const v = Math.max(0.0001, og.gain.value);
+    og.gain.cancelScheduledValues(from);
+    og.gain.setValueAtTime(v, from);
+    og.gain.linearRampToValueAtTime(0.0001, to);
+    try { os.stop(end); } catch { /* already stopped */ }
+    os.onended = () => {
+      this._musicalSources.delete(os);
+      try { og.disconnect(); } catch { /* */ }
+    };
+  }
+
+  // Move a raw loop onto another buffer in place (phase variants,
+  // ?sound=next): same epoch offset, 0.2 s crossfade.
+  _swapRaw(raw, buf) {
+    if (!buf || raw.source.buffer === buf || this.epoch === null) return;
+    const t = this.ctx.currentTime + 0.03;
+    const dur = buf.duration;
+    const offset = (((t - this.epoch) * this.rate) % dur + dur) % dur;
+    const voice = this._rawVoice(raw, buf);
+    voice.srcGain.gain.setValueAtTime(0.0001, t);
+    voice.srcGain.gain.linearRampToValueAtTime(1, t + 0.2);
+    voice.source.start(t, offset);
+    this._retireRawVoice(raw, t, t + 0.2, t + 0.3);
+    raw.source = voice.source;
+    raw.srcGain = voice.srcGain;
+  }
+
   // ----------------------------------------------------------
   //  Phases — each one drags the whole mix darker: global
   //  pitch/tempo drop, closing lowpass, swelling reverb and an
@@ -906,11 +1444,41 @@ export class AudioEngine {
   setPhase(p) {
     p = Math.max(1, Math.min(4, p));
     if (!this.ctx || p === this.phase) return;
-    const RATES = [1, 0.97, 0.92, 0.85];
-    const CUTS = [18000, 7500, 3200, 1300];
-    const WETS = [0.22, 0.28, 0.38, 0.5];
-    const newRate = RATES[p - 1];
+    const prev = this.phase;
     const now = this.ctx.currentTime;
+    this._retime(this._rateFor(p), now);
+    this.phase = p;
+    this.phaseLP.frequency.setTargetAtTime(PHASE_CUTS[p - 1], now, 0.35);
+    this._sfxLP.frequency.setTargetAtTime(PHASE_CUTS[p - 1], now, 0.35);
+    this.wetGain.gain.setTargetAtTime(PHASE_WETS[p - 1], now, 0.35);
+    this._setDrone(p);
+    const o = this.original;
+    if (o) {
+      // authentic mode: swap to the mod's own horror recordings (and back)
+      if (o.next) this._originalGrid(o);
+      else this._swapClassicChannels(this._originalSet(o));
+    } else if (!this.kit) {
+      // synth mode: swap to the phase's re-composed variants as they land.
+      // Nothing to render when only raw loops play and they keep their
+      // buffers (the World's dark night without ?sound=next).
+      this._keepPhaseSets(prev);
+      if (p === 1) this._swapClassicChannels(this.buffers);
+      else if (this.channels.size || !this._raws.size || this._variantConsumers().length) {
+        this._ensurePhaseBuffers(p);
+      }
+    }
+  }
+
+  // The synth kit and custom kits slow down as the phases darken. The
+  // exact-grid originals (?sound=next) keep native pitch and tempo — their
+  // horror takes already are the mod's dark versions.
+  _rateFor(p) {
+    return this.original?.next ? 1 : PHASE_RATES[p - 1];
+  }
+
+  // Change the global playback rate without losing the beat.
+  _retime(newRate, now) {
+    if (newRate === this.rate) return;
     const t = now + 0.06;
     const oldEpoch = this.epoch, oldRate = this.rate;
     // keep musical position continuous: (t-epochOld)*rateOld == (t-epochNew)*rateNew
@@ -927,7 +1495,6 @@ export class AudioEngine {
       src.playbackRate.linearRampToValueAtTime(newRate, t);
     }
     this.rate = newRate;
-    this.phase = p;
     // reschedule pending entries onto the NEW grid so they don't land off-beat
     if (oldEpoch !== null) {
       for (const ch of this.channels.values()) {
@@ -943,7 +1510,7 @@ export class AudioEngine {
         src.buffer = buf; src.loop = true;
         src.playbackRate.value = newRate;
         src.connect(ch.gain);
-        src.start(newStart, 0);
+        src.start(newStart, ch.startOffset ?? 0);
         this._musicalSources.add(src);
         src.onended = () => this._musicalSources.delete(src);
         ch.gain.gain.cancelScheduledValues(now);
@@ -954,70 +1521,247 @@ export class AudioEngine {
         ch.startAt = newStart;
       }
     }
-    this.phaseLP.frequency.setTargetAtTime(CUTS[p - 1], now, 0.35);
-    this.wetGain.gain.setTargetAtTime(WETS[p - 1], now, 0.35);
-    this._setDrone(p);
-    if (this.original) {
-      // authentic mode: swap to the mod's own horror recordings (and back)
-      const merged = new Map(this.original.normal);
-      if (p >= 3) for (const [k, v] of this.original.horror) merged.set(k, v);
-      this._swapClassicChannels(merged);
-    } else if (!this.kit) {
-      // synth mode: swap to the phase's re-composed variants — but only if the
-      // synth session is STILL active when the (slow) render resolves
-      this._ensurePhaseBuffers(p).then((set) => {
-        if (this.phase === p && set && !this.original && !this.kit) {
-          this._swapClassicChannels(set);
+  }
+
+  /** Classic ids that would audibly change with the phase's re-composition. */
+  _variantConsumers() {
+    const ids = [...this.channels.keys()].filter((id) => LOOPS[id]);
+    // raw loops only follow the phase with ?sound=next
+    if (this.soundNext) {
+      for (const raw of this._raws) if (LOOPS[raw.id] && !ids.includes(raw.id)) ids.push(raw.id);
+    }
+    return ids;
+  }
+
+  // A classic loop starting in phase Ⅱ+ whose variant has not rendered yet
+  // (the set was never needed, or dropped): render it next — the channel
+  // swaps onto it the moment it lands.
+  _wantVariant(id, raw = false) {
+    if (this.phase === 1 || this.kit || this.original || !LOOPS[id]) return;
+    if (raw && !this.soundNext) return;
+    if (this.phaseBuffers[this.phase - 1]?.has(id)) return;
+    this._ensurePhaseBuffers(this.phase);
+  }
+
+  /**
+   * Render the re-composed classic loops for phase p. The set fills in as
+   * loops land, the ones someone is listening to first, and every playing
+   * loop swaps to its variant the moment it exists. Resolves to the set.
+   */
+  _ensurePhaseBuffers(p) {
+    if (p === 1) return this.prerender();
+    const i = p - 1;
+    const set = this.phaseBuffers[i] ?? (this.phaseBuffers[i] = new Map());
+    if (set.size) this._swapIfCurrent(p, set, set);   // whatever is already there swaps now
+    let job = this._phaseJobs[i];
+    if (job && job.set === set && !job.stopped) {
+      this._prioritize(job);
+      return job.promise;
+    }
+    const queue = Object.keys(LOOPS).filter((id) => !set.has(id));
+    if (!queue.length) return Promise.resolve(set);
+    job = { set, queue, stopped: false, promise: null };
+    this._prioritize(job);
+    job.promise = (async () => {
+      await drain(queue, renderLanes(), async (id) => {
+        if (this.phaseBuffers[i] !== set || set.has(id)) return;   // dropped, or already there
+        try {
+          const buf = await renderLoop(id, p);
+          if (this.phaseBuffers[i] !== set) return;
+          set.set(id, buf);
+          this._swapIfCurrent(p, set, new Map([[id, buf]]));
+        } catch (e) {
+          console.warn('phase loop render failed:', id, e);   // that loop keeps its phase-Ⅰ take
         }
       });
+      if (this._phaseJobs[i] === job) this._phaseJobs[i] = null;
+      return set;
+    })();
+    this._phaseJobs[i] = job;
+    return job.promise;
+  }
+
+  _swapIfCurrent(p, set, swap) {
+    if (this.phase === p && this.phaseBuffers[p - 1] === set && !this.original && !this.kit) {
+      this._swapClassicChannels(swap);
+    }
+  }
+
+  // the ids someone is listening to go to the front of the render queue
+  _prioritize(job) {
+    const first = this._variantConsumers();
+    for (let k = first.length - 1; k >= 0; k--) {
+      const j = job.queue.indexOf(first[k]);
+      if (j > 0) { job.queue.splice(j, 1); job.queue.unshift(first[k]); }
+    }
+  }
+
+  // Keep phase Ⅰ, the current phase and the one just left; drop the other
+  // variant sets — they re-render on demand, identically (the renders are
+  // seeded). At most three mono sets (~100 MB) instead of four stereo ones.
+  // Only the current phase keeps rendering; a set left half-done resumes
+  // if the player comes back.
+  _keepPhaseSets(prev) {
+    for (let k = 1; k < 4; k++) {
+      if (k !== this.phase - 1 && k !== prev - 1) this.phaseBuffers[k] = null;
+      const job = this._phaseJobs[k];
+      if (job && k !== this.phase - 1) { job.queue.length = 0; job.stopped = true; }
+    }
+  }
+
+  // Leaving the synth session: stop spending CPU on variants nobody will
+  // hear. What already rendered stays cached.
+  _stopPhaseJobs() {
+    for (const job of this._phaseJobs) {
+      if (job) { job.queue.length = 0; job.stopped = true; }
     }
   }
 
   // ----------------------------------------------------------
   //  The original mod recordings — straight out of the .sb3.
-  //  Loops get a tiny tempo-stretch onto the 100 BPM grid, or a
-  //  silence-pad up to the next whole bar (like the mod itself).
+  //  Default: loops get a tiny tempo-stretch onto the 100 BPM
+  //  grid, or a silence-pad up to the next whole bar.
+  //  ?sound=next: exact grid — native pitch and tempo, horror at
+  //  its own 140 BPM, one mod period per loop with the overflow
+  //  folded back on top (see gridLoop).
   // ----------------------------------------------------------
 
+  async _readOriginalManifest() {
+    const resp = await fetch('assets/sprunki/sounds/sounds.json');
+    if (!resp.ok) throw new Error('sounds.json missing');
+    const man = await resp.json();
+    const next = this.soundNext;
+    const bpm = man.bpm ?? 100;
+    // the horror takes are 140 BPM recordings; the old conform laid them on the normal grid
+    const horrorBpm = next ? (man.horrorBpm ?? bpm) : bpm;
+    return {
+      man, next, bpm, horrorBpm,
+      // the mod's loop period: every sound restarts once per period
+      period: ((man.loopBars ?? 2) * 240) / bpm,
+      horrorPeriod: ((man.horrorLoopBars ?? 4) * 240) / horrorBpm,
+      normal: new Map(), horror: new Map(), failed: new Set(),
+      horrorJob: null, horrorDone: false,
+      live: 'normal',              // ?sound=next: which set's grid the session runs on
+      silence: null,
+    };
+  }
+
   async _ensureOriginal(onProgress = () => {}) {
-    if (this._origCache) return this._origCache;
+    if (this._origCache && this._origCache.next !== this.soundNext) this._origCache = null;
     if (!this._origLoading) {
       this._origLoading = (async () => {
-        const resp = await fetch('assets/sprunki/sounds/sounds.json');
-        if (!resp.ok) throw new Error('sounds.json missing');
-        const man = await resp.json();
-        const bpm = man.bpm ?? 100;
-        const normal = new Map(), horror = new Map();
-        const ids = Object.keys(man.sounds);
-        for (let i = 0; i < ids.length; i++) {
-          const id = ids[i], e = man.sounds[id];
-          try {
-            if (e.normal) normal.set(id, await this._conformPad(await this._decode(e.normal), bpm));
-            if (e.horror) horror.set(id, await this._conformPad(await this._decode(e.horror), bpm));
-          } catch (err) {
-            console.warn('original sound failed:', id, err);
-          }
-          onProgress((i + 1) / ids.length, id);
-        }
-        this._origCache = { normal, horror, bpm };
-        return this._origCache;
+        const o = this._origCache ?? await this._readOriginalManifest();
+        // the normal takes gate the kit (whatever failed last time is retried)
+        await this._loadOriginalSet(o, 'normal', onProgress);
+        this._origCache = o;
+        this._loadOriginalHorror(o);            // background — only phase Ⅲ+ needs them
+        return o;
       })();
+      // a failed load is not cached: the next setOriginalKit tries again
+      this._origLoading.finally(() => { this._origLoading = null; }).catch(() => {});
     }
     return this._origLoading;
   }
 
+  async _loadOriginalSet(o, kind, onProgress = () => {}) {
+    const sounds = o.man.sounds;
+    const ids = Object.keys(sounds).filter((id) => sounds[id][kind] && !o[kind].has(id));
+    let done = 0;
+    await drain([...ids], DECODE_LANES, async (id) => {
+      try {
+        const buf = await this._loadOriginal(o, id, kind);
+        o[kind].set(id, buf);
+        o.failed.delete(`${kind}:${id}`);
+        // a horror take landing while its set is live swaps straight in
+        const live = o.next ? o.live === 'horror' : this.phase >= 3;
+        if (kind === 'horror' && this.original === o && live) this._swapClassicChannels(new Map([[id, buf]]));
+      } catch (err) {
+        o.failed.add(`${kind}:${id}`);
+        console.warn('original sound failed:', id, kind, err);
+      }
+      onProgress(++done / ids.length, id);
+    });
+  }
+
+  // The horror takes only matter from phase Ⅲ on, so they load behind the
+  // normal set. Resolves when this pass is through.
+  _loadOriginalHorror(o) {
+    if (!o.horrorJob) {
+      o.horrorJob = this._loadOriginalSet(o, 'horror').then(() => {
+        o.horrorDone = true;
+        o.horrorJob = null;
+      });
+    }
+    return o.horrorJob;
+  }
+
+  async _loadOriginal(o, id, kind) {
+    const e = o.man.sounds[id];
+    if (!o.next) return this._conformPad(await this._decode(e[kind]), o.bpm);
+    const r = await fetch(e[kind]);
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const info = e.info?.[kind] ?? {};
+    const horror = kind === 'horror';
+    const period = horror ? o.horrorPeriod : o.period;
+    const bpm = horror ? o.horrorBpm : o.bpm;
+    const bars = info.bars ?? Math.round((period * bpm) / 240);
+    return this._conformExact(await r.arrayBuffer(), info, bpm, bars);
+  }
+
   /** Switch the classic cast onto the original mod recordings. */
   async setOriginalKit(onProgress = () => {}) {
-    let cache = null;
-    try { cache = await this._ensureOriginal(onProgress); } catch (e) { console.warn(e); }
-    if (!cache || !cache.normal.size) return false;
+    let o = null;
+    try { o = await this._ensureOriginal(onProgress); } catch (e) { console.warn(e); }
+    if (!o || !o.normal.size) return false;
+    // ?sound=next starts on the grid of the set it will play
+    if (o.next && this.phase >= 3) await this._loadOriginalHorror(o);
     this.stopAll();
     this.epoch = null;
     this.kit = null;
-    this.original = cache;
-    this.bpm = cache.bpm;
-    this.beatDur = 60 / cache.bpm;
+    this._stopPhaseJobs();
+    this.original = o;
+    if (o.next) {
+      o.live = this.phase >= 3 ? 'horror' : 'normal';
+      this._retime(this._rateFor(this.phase), this.ctx.currentTime);
+    }
+    this.bpm = o.next && o.live === 'horror' ? o.horrorBpm : o.bpm;
+    this.beatDur = 60 / this.bpm;
     return true;
+  }
+
+  // The buffers the cast should be on right now.
+  _originalSet(o) {
+    const set = new Map(o.normal);
+    if (o.next ? o.live === 'horror' : this.phase >= 3) {
+      if (o.next) for (const id of set.keys()) set.set(id, o.horror.get(id) ?? this._silence(o));
+      else for (const [k, v] of o.horror) set.set(k, v);
+    }
+    return set;
+  }
+
+  // ?sound=next: crossing phase Ⅱ/Ⅲ moves the originals between their
+  // 100 BPM and 140 BPM sets. Everyone restarts from the top on the new grid,
+  // together, and beatPos follows the new tempo. The horror takes may still
+  // be loading — then the switch happens the moment they are in.
+  _originalGrid(o) {
+    const go = () => {
+      if (this.original !== o) return;
+      const want = this.phase >= 3 ? 'horror' : 'normal';
+      if (o.live === want) return;
+      o.live = want;
+      this.bpm = want === 'horror' ? o.horrorBpm : o.bpm;
+      this.beatDur = 60 / this.bpm;
+      if (this.channels.size) this._restartAll(this._originalSet(o));
+      else this.epoch = null;
+    };
+    if (this.phase >= 3 && !o.horrorDone) this._loadOriginalHorror(o).then(go);
+    else go();
+  }
+
+  // one silent horror period — the stand-in for a horror take that failed
+  _silence(o) {
+    o.silence ??= this.ctx.createBuffer(1, Math.round(o.horrorPeriod * SR), SR);
+    return o.silence;
   }
 
   async _decode(url) {
@@ -1050,21 +1794,19 @@ export class AudioEngine {
     return await off.startRendering();
   }
 
-  /** Lazily render the re-composed classic loops for a phase. */
-  _ensurePhaseBuffers(p) {
-    if (this.phaseBuffers[p - 1]) return Promise.resolve(this.phaseBuffers[p - 1]);
-    if (this._phaseRenders[p - 1]) return this._phaseRenders[p - 1];
-    const M = PHASE_MUSIC[p - 1];
-    this._phaseRenders[p - 1] = (async () => {
-      const set = new Map();
-      for (const id of Object.keys(LOOPS)) {
-        set.set(id, await this._renderLoop(LOOPS[id], M));
-      }
-      this.phaseBuffers[p - 1] = set;
-      this._phaseRenders[p - 1] = null;
-      return set;
-    })();
-    return this._phaseRenders[p - 1];
+  // ?sound=next: the recordings already sit on their grid from sample 0
+  // (onsets measured on the masters), so there is nothing to trim or
+  // stretch. Decode at the file's own rate (no resampling), drop the
+  // encoder priming if the browser kept it, copy exact whole bars.
+  async _conformExact(ab, info, bpm, bars) {
+    const sr = info.sr ?? this.ctx.sampleRate;
+    let dec = this._decoders.get(sr);
+    if (!dec) this._decoders.set(sr, dec = new OfflineAudioContext(1, 1, sr));
+    const raw = await dec.decodeAudioData(ab);
+    // a decoder that honours the gapless header hands back exactly `frames`
+    // samples (Chrome does); one that does not is `delay` samples longer
+    const skip = info.frames && info.delay && raw.length >= info.frames + info.delay - 64 ? info.delay : 0;
+    return gridLoop(this.ctx, raw, skip, Math.round(bars * (240 / bpm) * raw.sampleRate));
   }
 
   /** Crossfade every playing classic channel onto a new buffer set, keeping sync & mute state. */
@@ -1085,7 +1827,7 @@ export class AudioEngine {
         g.gain.setValueAtTime(0.0001, ch.startAt);
         g.gain.linearRampToValueAtTime(ch.muted ? 0.0001 : 1, ch.startAt + 0.04);
         src.connect(g); g.connect(ch.analyser ?? this.sum);
-        src.start(ch.startAt, 0);
+        src.start(ch.startAt, (ch.startOffset ?? 0) % dur);
       } else {
         const offset = (((t - this.epoch) * this.rate) % dur + dur) % dur;
         g.gain.setValueAtTime(0.0001, t);
@@ -1109,6 +1851,9 @@ export class AudioEngine {
       ch.source = src;
       ch.gain = g;
     }
+    // raw loops follow too with ?sound=next: the World's dark night
+    // re-composes, and the SPRUNK lead stops clashing with darker chords
+    if (this.soundNext) for (const raw of this._raws) this._swapRaw(raw, set.get(raw.id));
   }
 
   _setDrone(p) {
@@ -1133,6 +1878,8 @@ export class AudioEngine {
       source.connect(g); g.connect(this.sum);
       source.start();
       this._drone = {
+        buffer: buf,
+        level: levels[p - 1],
         stop: () => {
           const n = ctx.currentTime;
           g.gain.cancelScheduledValues(n);
@@ -1147,7 +1894,8 @@ export class AudioEngine {
 
   async _makeDrone(p) {
     const SRO = 44100, DUR = 8;
-    const off = new OfflineAudioContext(2, DUR * SRO, SRO);
+    const off = new OfflineAudioContext(1, DUR * SRO, SRO);   // mono, like the loops
+    off._rand = mulberry32(seedOf(`drone:${p}`));
     off._noise = makeNoiseBuffer(off, 2);
     const out = off.createGain(); out.gain.value = 1; out.connect(off.destination);
     if (p === 2) {
@@ -1207,6 +1955,8 @@ export class AudioEngine {
   //  Each file is silence-trimmed, snapped to the nearest whole
   //  number of bars at the kit BPM (micro tempo-stretch), and
   //  resampled offline into a perfectly loopable buffer.
+  //  ?sound=next: no trim, no stretch — the same bar count, laid
+  //  onto the grid at the take's own pitch and tempo.
   // ----------------------------------------------------------
 
   /**
@@ -1216,14 +1966,19 @@ export class AudioEngine {
   async setKit(def, onProgress = () => {}) {
     this.stopAll();
     this.epoch = null;
+    const wasExact = this.original?.next;
     this.original = null;
+    // the exact-grid originals ran at rate 1 — back to the phase's rate
+    if (wasExact && this.ctx) this._retime(this._rateFor(this.phase), this.ctx.currentTime);
     if (!def) {
       this.kit = null;
       this.bpm = BPM;
       this.beatDur = BEAT;
       return [];
     }
-    let cached = this._kitCache.get(def.id);
+    this._stopPhaseJobs();
+    const key = this.soundNext ? `${def.id}:next` : def.id;
+    let cached = this._kitCache.get(key);
     if (!cached) {
       const loops = new Map();
       const entries = [];
@@ -1247,7 +2002,7 @@ export class AudioEngine {
         onProgress((i + 1) / def.loops.length, L.name);
       }
       cached = { loops, entries };
-      this._kitCache.set(def.id, cached);
+      this._kitCache.set(key, cached);
     }
     this.kit = { id: def.id, loops: cached.loops };
     this.bpm = def.bpm;
@@ -1266,18 +2021,11 @@ export class AudioEngine {
     const D = raw.duration - startT;
     if (D < 0.4) return null;
     // find the whole-bar interpretation needing the least tempo-stretch
-    const relaxed = cat === 'voice' || cat === 'fx';
-    const lo = relaxed ? 0.75 : 0.9;
-    const hi = relaxed ? 1.3 : 1.12;
-    let best = null;
-    for (let N = 1; N <= 16; N++) {
-      const rate = D / (N * barLen);
-      if (rate >= lo && rate <= hi) {
-        const dev = Math.abs(1 - rate);
-        if (!best || dev < best.dev) best = { N, rate, dev };
-      }
-    }
+    const best = fitBars(D, barLen, cat);
     if (!best) return null;
+    // ?sound=next: the same bar count (so the same loops survive), laid from
+    // sample 0 at rate 1 — no threshold trim, no stretch
+    if (this.soundNext) return gridLoop(this.ctx, raw, 0, Math.round(best.N * barLen * raw.sampleRate));
     const SRO = 44100;
     const off = new OfflineAudioContext(
       Math.min(2, raw.numberOfChannels), Math.round(best.N * barLen * SRO), SRO);
@@ -1297,12 +2045,24 @@ export class AudioEngine {
   // ----------------------------------------------------------
 
   sfx(name, { gain = 1 } = {}) {
-    if (!this.ctx) return;
     const ctx = this.ctx;
-    const t = ctx.currentTime + 0.01;
-    const out = this.sum;
+    // a suspended context (pause menu, hidden tab) would queue these up and
+    // fire them all at once on resume
+    if (!ctx || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    const last = this._sfxLast.get(name);
+    if (last !== undefined && now - last < (SFX_GAP[name] ?? SFX_GAP_DEFAULT)) return;
+    if (this._sfxLive >= SFX_VOICES) return;
+    this._sfxLast.set(name, now);
+    this._sfxLive++;
+    let voices = 0;
+    const ended = () => { if (--voices === 0) this._sfxLive--; };
+    const t = now + 0.01;
+    // their own bus (see _routeSfx): not in the visuals' analyser
+    const out = this.sfxBus;
     if (!this._noiseRT) this._noiseRT = makeNoiseBuffer(ctx, 2);
     const noise = (dur, filterType, freq, q, peak, decay, freqEnd) => {
+      voices++;
       const s = ctx.createBufferSource(); s.buffer = this._noiseRT; s.loop = true;
       const f = ctx.createBiquadFilter(); f.type = filterType; f.frequency.setValueAtTime(freq, t); f.Q.value = q;
       if (freqEnd) f.frequency.exponentialRampToValueAtTime(freqEnd, t + dur);
@@ -1310,9 +2070,10 @@ export class AudioEngine {
       env(g.gain, t, 0.004, peak * gain, decay);
       s.connect(f); f.connect(g); g.connect(out);
       s.start(t, Math.random()); s.stop(t + dur + 0.1);
-      s.onended = () => { try { g.disconnect(); f.disconnect(); } catch { /* */ } };
+      s.onended = () => { try { g.disconnect(); f.disconnect(); } catch { /* */ } ended(); };
     };
     const tone = (type, f0, f1, dur, peak, delay = 0) => {
+      voices++;
       const o = ctx.createOscillator(); o.type = type;
       o.frequency.setValueAtTime(f0, t + delay);
       if (f1 && f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + delay + dur);
@@ -1320,7 +2081,7 @@ export class AudioEngine {
       env(g.gain, t + delay, 0.005, peak * gain, dur);
       o.connect(g); g.connect(out);
       o.start(t + delay); o.stop(t + delay + dur + 0.1);
-      o.onended = () => { try { g.disconnect(); } catch { /* */ } };
+      o.onended = () => { try { g.disconnect(); } catch { /* */ } ended(); };
     };
 
     switch (name) {
@@ -1387,6 +2148,7 @@ export class AudioEngine {
         break;
       }
     }
+    if (voices === 0) this._sfxLive--;       // unknown name — nothing started
   }
 
   /** Spectrum energy for visuals: { bass, mid, high, level } in 0..1 */
@@ -1423,5 +2185,56 @@ export class AudioEngine {
       if (v > peak) peak = v;
     }
     return Math.min(1, peak / 48);   // generous norm so quiet sustained voices still sing
+  }
+
+  // ----------------------------------------------------------
+  //  SAVE MIX
+  // ----------------------------------------------------------
+
+  /**
+   * Render the live mix offline: every unmuted channel, the raw loops (the
+   * SPRUNK lead) and the phase drone, through the same phase filter, reverb
+   * and compressor as the speakers. `loops` times the longest loop from the
+   * top of the phrase, then the reverb rings out. Resolves to a 16-bit
+   * stereo WAV Blob, or null when nothing is playing.
+   */
+  async bounce({ loops = 2 } = {}) {
+    if (!this.ctx) return null;
+    const voices = [];
+    for (const ch of this.channels.values()) {
+      if (!ch.muted) voices.push({ buffer: ch.source.buffer, level: 1, rate: this.rate });
+    }
+    for (const raw of this._raws) {
+      voices.push({ buffer: raw.source.buffer, level: raw.gain.gain.value, rate: this.rate });
+    }
+    if (!voices.length) return null;
+    const n = Math.max(1, Math.round(loops));
+    const len = n * Math.max(...voices.map((v) => v.buffer.duration / v.rate));
+    if (this._drone) voices.push({ buffer: this._drone.buffer, level: this._drone.level, rate: 1 });
+    const sr = this.ctx.sampleRate;                 // the reverb's impulse lives at this rate
+    const off = new OfflineAudioContext(2, Math.ceil((len + 2.5) * sr), sr);
+    const sum = off.createGain();
+    const lp = off.createBiquadFilter();
+    lp.type = 'lowpass'; lp.Q.value = 0.4; lp.frequency.value = this.phaseLP.frequency.value;
+    const reverb = off.createConvolver(); reverb.buffer = this.reverb.buffer;
+    const wet = off.createGain(); wet.gain.value = this.wetGain.gain.value;
+    const master = off.createGain(); master.gain.value = 0.9;
+    const comp = makeCompressor(off);
+    sum.connect(lp); lp.connect(master);
+    lp.connect(reverb); reverb.connect(wet); wet.connect(master);
+    master.connect(comp); comp.connect(off.destination);
+    const fade = 0.03;                              // the loops stop on the last beat without a click
+    for (const v of voices) {
+      const s = off.createBufferSource();
+      s.buffer = v.buffer; s.loop = true; s.playbackRate.value = v.rate;
+      const g = off.createGain();
+      g.gain.setValueAtTime(v.level, 0);
+      g.gain.setValueAtTime(v.level, len - fade);
+      g.gain.linearRampToValueAtTime(0, len);
+      s.connect(g); g.connect(sum);
+      s.start(0); s.stop(len);
+    }
+    const out = await off.startRendering();
+    return encodeWav([out.getChannelData(0), out.getChannelData(1)], sr);
   }
 }

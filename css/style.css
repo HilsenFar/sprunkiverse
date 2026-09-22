@@ -69,16 +69,19 @@ html, body {
     radial-gradient(900px 500px at 50% -10%, rgba(245, 196, 81, 0.08), transparent 60%),
     var(--gt-sub-0);
   /* Long on purpose: it covers audio init, not a UI state change. */
-  transition: opacity 1.1s var(--gt-ease-in);
+  transition: opacity 1.1s var(--gt-ease-in), visibility 0s linear 1.1s;
 }
-#overlay.fade { opacity: 0; pointer-events: none; }
+/* visibility, not just opacity: the faded title still held a focusable
+   licence link, and Tab walked into an invisible screen. */
+#overlay.fade { opacity: 0; pointer-events: none; visibility: hidden; }
 
 .title-wrap { text-align: center; padding: var(--gt-s-5); }
 
 /* One typeface, one treatment, one light source. The old logo built three
    separate background-clip gradients and three drop-shadows in a single
-   heading — and asked for none of it in a webfont. ds.css loads Orbitron, so
-   the mark now actually reaches the screen. */
+   heading — and asked for none of it in a webfont. fonts.css self-hosts
+   Orbitron (DS v2.1) and the service worker precaches it, so the mark reaches
+   the screen offline too. */
 .logo {
   font-family: var(--gt-font-logo);
   font-size: var(--gt-t-4xl);
@@ -141,8 +144,9 @@ html, body {
 }
 
 /* Emissive plate — lit face, dark stencil ink. The pulse is a brightness
-   filter, not a box-shadow, so :focus-visible can still own the box-shadow. */
-#enter-btn {
+   filter, not a box-shadow, so :focus-visible can still own the box-shadow.
+   RELOAD (boot failure) is the same plate without the pulse. */
+#enter-btn, #reload-btn {
   margin-top: var(--gt-s-7);
   padding: 15px 46px;
   font-family: var(--gt-font-ui);
@@ -169,8 +173,9 @@ html, body {
   transition: filter var(--gt-d-2) var(--gt-ease-out),
               transform var(--gt-d-1) var(--gt-ease-snap);
 }
-#enter-btn:hover  { filter: brightness(1.13) saturate(1.04); transform: translateY(-1px); }
-#enter-btn:active { filter: brightness(0.94); transform: translateY(1px); }
+#reload-btn { animation: none; }
+#enter-btn:hover, #reload-btn:hover   { filter: brightness(1.13) saturate(1.04); transform: translateY(-1px); }
+#enter-btn:active, #reload-btn:active { filter: brightness(0.94); transform: translateY(1px); }
 @keyframes enter-pulse {
   0%, 100% { filter: brightness(1); }
   50%      { filter: brightness(1.14); }
@@ -183,6 +188,19 @@ html, body {
   letter-spacing: 0.06em;
   line-height: var(--gt-lh-body);
 }
+/* The licence links in the three credit lines. ink-2 + underline: a link must
+   not be told apart by colour alone, and ink-3 is already the caption tone. */
+.credit a, .menu-credit a, .help-credit a {
+  color: var(--gt-ink-2);
+  text-decoration: underline;
+  text-decoration-color: var(--gt-edge-lip);
+  text-underline-offset: 2px;
+  border-radius: var(--gt-r-1);
+}
+.credit a:hover, .menu-credit a:hover, .help-credit a:hover {
+  color: var(--gt-ink-1);
+  text-decoration-color: currentColor;
+}
 
 /* ================= MAIN MENU ================= */
 
@@ -193,16 +211,37 @@ html, body {
   align-items: center;
   justify-content: flex-start;
   gap: var(--gt-s-2);
-  padding: var(--gt-s-6);
+  /* the safe-area insets are 0 except on notched phones (viewport-fit=cover) */
+  padding:
+    max(var(--gt-s-6), env(safe-area-inset-top, 0px))
+    max(var(--gt-s-6), env(safe-area-inset-right, 0px))
+    max(var(--gt-s-4), env(safe-area-inset-bottom, 0px))
+    max(var(--gt-s-6), env(safe-area-inset-left, 0px));
   overflow-y: auto;             /* phones: all five mode cards must be reachable */
-  /* A heavy scrim instead of a light one + blur: over a live canvas the blur
-     costs a frame each frame and buys no contrast guarantee. */
-  background:
-    radial-gradient(1100px 550px at 50% 115%, rgba(180, 77, 255, 0.15), transparent 60%),
-    rgba(6, 7, 10, 0.88);
+  /* The live cast stage (js/modes/menu.js) is the backdrop now. Still no blur:
+     over a live canvas it costs a frame each frame and buys no contrast
+     guarantee. Instead the scrim is shaped: a veil behind the logo, clear air
+     where the cast stands, and a heavy band where the cards and the credit sit.
+     The cards themselves are opaque plates, so their contrast never depends on
+     the canvas. */
+  background: linear-gradient(180deg,
+    rgba(6, 7, 10, 0.50) 0%,
+    rgba(6, 7, 10, 0.10) 24%,
+    rgba(6, 7, 10, 0.10) 56%,
+    rgba(6, 7, 10, 0.86) 80%);
 }
+/* Tall screens: logo at the top, cards on the floor line, the cast between. */
 @media (min-height: 720px) and (min-width: 900px) {
-  #menu { justify-content: center; }
+  #menu-cards { margin-top: auto; }
+}
+/* Phones: the cards fill the screen and scroll, so the stage is a hint behind
+   them (and it only draws every other frame there — see main.js). */
+@media (max-width: 620px) {
+  #menu {
+    background:
+      radial-gradient(1100px 550px at 50% 115%, rgba(180, 77, 255, 0.15), transparent 60%),
+      rgba(6, 7, 10, 0.80);
+  }
 }
 .menu-logo {
   font-family: var(--gt-font-logo);
@@ -212,6 +251,8 @@ html, body {
   line-height: var(--gt-lh-head);
   text-align: center;
   color: var(--gt-ink-1);
+  /* legibility over the live stage (a lamp can sit right behind it) */
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
 }
 .menu-logo em { font-style: normal; color: var(--gt-sig-2-ink); }
 .menu-sub {
@@ -220,7 +261,24 @@ html, body {
   font-weight: 600;
   letter-spacing: var(--gt-track-tag);
   color: var(--gt-ink-3);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
   margin-bottom: var(--gt-s-6);
+}
+/* Persistent licence line. margin-top:auto pins it to the bottom when the
+   cards leave room; otherwise it simply follows them. */
+.menu-credit {
+  margin-top: auto;
+  padding-top: var(--gt-s-4);
+  max-width: 64ch;
+  text-align: center;
+  font-size: var(--gt-t-xs);
+  line-height: var(--gt-lh-body);
+  letter-spacing: 0.04em;
+  color: var(--gt-ink-3);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
+}
+@media (min-height: 720px) and (min-width: 900px) {
+  .menu-credit { margin-top: 0; }
 }
 #menu-cards {
   display: grid;
@@ -228,8 +286,10 @@ html, body {
   gap: var(--gt-s-4);
   justify-content: center;
   /* 100%, not 94vw: with #menu's own padding, 94vw overshot the content box on
-     phones (408 > 390 scrollWidth) and let the menu pan sideways */
-  width: min(1100px, 100%);
+     phones (408 > 390 scrollWidth) and let the menu pan sideways.
+     1300px fits all five 240px cards in one row (1264px) from a 1366px laptop
+     up, so on wide screens the row stays low and the cast above it is seen. */
+  width: min(1300px, 100%);
 }
 .mode-card {
   position: relative;
@@ -298,10 +358,40 @@ html, body {
   color: var(--gt-sig-2-ink);
 }
 .mc-go .gi { width: 1em; height: 1em; vertical-align: 0; }
+/* The mode's round is still alive in memory (main.js keeps world and god
+   running state between visits): a lit gold tag, the system's "reward/status"
+   plate with dark stencil ink. */
+.mc-chip {
+  position: absolute;
+  top: var(--gt-s-3); right: var(--gt-s-3);
+  display: none;
+  padding: 3px 7px;
+  font-family: var(--gt-font-ui);
+  font-size: var(--gt-t-xs);
+  font-weight: 700;
+  letter-spacing: var(--gt-track-label);
+  line-height: 1.2;
+  color: var(--gt-ink-on-lit);
+  background: var(--gt-sig-2);
+  border-radius: var(--gt-r-1);
+  box-shadow: 0 0 0 1px var(--gt-gold-dk);
+}
+.mode-card.in-progress .mc-chip { display: inline-block; }
 
 /* ================= SHARED HUD ================= */
 
-#hud { position: fixed; inset: 0; z-index: 20; pointer-events: none; }
+/* The canvas runs edge to edge (viewport-fit=cover); the HUD box is inset by
+   the safe area, so every edge-anchored control (topbar, joystick, toolbars,
+   roster) clears a notch, a cutout or the home indicator without each mode
+   having to know. The insets are 0 on everything else. The pause backdrop is
+   position:fixed and still dims the whole screen. */
+#hud {
+  position: fixed;
+  inset: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+         env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  z-index: 20;
+  pointer-events: none;
+}
 
 #topbar {
   position: absolute; top: 0; left: 0; right: 0;
@@ -321,7 +411,7 @@ html, body {
 .brand em { font-style: normal; color: var(--gt-sig-2-ink); }
 .brand span { color: var(--gt-sig-ink); }
 
-#topbar button, #quality-select button, #pause-quality button {
+#topbar button, #quality-select button, #pause-quality button, #pause-mute {
   display: inline-flex; align-items: center; justify-content: center; gap: 5px;
   background: linear-gradient(180deg, var(--gt-pl-2), var(--gt-pl-1));
   color: var(--gt-ink-2);
@@ -340,18 +430,18 @@ html, body {
               box-shadow var(--gt-d-2) var(--gt-ease-soft);
 }
 #topbar button .gi, #quality-select button .gi { width: 1.1em; height: 1.1em; vertical-align: 0; }
-#topbar button:hover, #quality-select button:hover, #pause-quality button:hover {
+#topbar button:hover, #quality-select button:hover, #pause-quality button:hover, #pause-mute:hover {
   background: linear-gradient(180deg, var(--gt-pl-3), var(--gt-pl-2));
   color: var(--gt-ink-1);
   border-color: var(--gt-sig);
   box-shadow: var(--gt-e-1), var(--gt-bloom-sm);
 }
-#topbar button:active, #quality-select button:active, #pause-quality button:active { background: var(--gt-pl-4); }
+#topbar button:active, #quality-select button:active, #pause-quality button:active, #pause-mute:active { background: var(--gt-pl-4); }
 #quality-select { display: flex; gap: var(--gt-s-1); }
 /* Active is a LIT PLATE, not a tinted outline: fill-vs-outline is a second,
    non-colour channel, and dark ink on the lit face is the only accessible
    combination (white on a signal colour fails AA on every one of them). */
-#quality-select button.active, #pause-quality button.active {
+#quality-select button.active, #pause-quality button.active, #pause-mute.active {
   color: var(--gt-ink-on-lit);
   background: var(--gt-sig);
   border-color: var(--gt-sig-dk);
@@ -360,14 +450,16 @@ html, body {
     inset 0 -1px 0 rgba(0, 0, 0, 0.3),
     var(--gt-bloom-sm);
 }
-#quality-select button.active:hover, #pause-quality button.active:hover { color: var(--gt-ink-on-lit); filter: brightness(1.1); }
+#quality-select button.active:hover, #pause-quality button.active:hover, #pause-mute.active:hover { color: var(--gt-ink-on-lit); filter: brightness(1.1); }
 #btn-help { width: 34px; padding: 7px; }
 
 /* ================= TOAST & BONUS ================= */
 
+/* #toast sits at <body> level (not in #hud) so it also shows on the menu and
+   above the pause backdrop; fixed + the top inset keep it where it was. */
 #toast {
-  position: absolute;
-  left: 50%; top: 70px;
+  position: fixed;
+  left: 50%; top: calc(70px + env(safe-area-inset-top, 0px));
   transform: translateX(-50%);
   padding: 9px 20px;
   border-radius: var(--gt-r-pill);
@@ -382,7 +474,7 @@ html, body {
   opacity: 0;
   transition: opacity var(--gt-d-3) var(--gt-ease-out);
   pointer-events: none;
-  z-index: 30;
+  z-index: 45;   /* over #menu (40) and the loading plate (44), under the title (50) */
   /* Pre-existing, not introduced here: nowrap + shrink-to-fit against half the
      viewport meant a full-sentence toast ("The small tribe gathers around a
      fire…") ran off both edges of a 375px screen mid-word. max-content keeps
@@ -1160,6 +1252,9 @@ html, body {
   left: 50%; top: 50%;
   transform: translate(-50%, -50%);
   width: min(480px, 90vw);
+  /* a landscape phone is ~360px tall; GOD MODE's list alone is taller */
+  max-height: calc(100% - 2 * var(--gt-s-3));
+  overflow-y: auto;
   padding: var(--gt-s-6);
   background: var(--gt-hud);
   border: 1px solid var(--gt-edge-bezel);
@@ -1183,7 +1278,15 @@ html, body {
   line-height: var(--gt-lh-body);
 }
 #help-panel li b { color: var(--gt-ink-1); font-family: var(--gt-font-ui); font-weight: 700; }
-#help-close {
+.help-credit {
+  margin-top: var(--gt-s-3);
+  text-align: center;
+  font-size: var(--gt-t-xs);
+  line-height: var(--gt-lh-body);
+  color: var(--gt-ink-3);
+}
+/* GOT IT and the graphics-reset RELOAD are the same lit primary. */
+#help-close, #gl-reload {
   margin-top: var(--gt-s-4);
   width: 100%;
   padding: 12px;
@@ -1204,15 +1307,15 @@ html, body {
   transition: filter var(--gt-d-2) var(--gt-ease-out),
               transform var(--gt-d-1) var(--gt-ease-snap);
 }
-#help-close:hover  { filter: brightness(1.12); transform: translateY(-1px); }
-#help-close:active { filter: brightness(0.94); transform: translateY(1px); }
+#help-close:hover, #gl-reload:hover   { filter: brightness(1.12); transform: translateY(-1px); }
+#help-close:active, #gl-reload:active { filter: brightness(0.94); transform: translateY(1px); }
 
 /* ================= PAUSE =================
    ESC / pad Start / Android back. The card is the help panel's plate; the
    backdrop only dims, because the scene behind it is what the player is about
    to resume. RESUME is the lit primary, the other three are plates. */
 #pause-panel {
-  position: absolute; inset: 0;
+  position: fixed; inset: 0;   /* fixed: the dim covers the safe-area strips #hud leaves out */
   display: flex; align-items: center; justify-content: center;
   background: rgba(5, 6, 13, 0.55);
   pointer-events: auto;
@@ -1220,6 +1323,10 @@ html, body {
 }
 #pause-card {
   width: min(360px, 90vw);
+  /* SETTINGS makes the card taller than a landscape phone */
+  max-height: calc(100vh - 2 * var(--gt-s-3));
+  max-height: calc(100dvh - 2 * var(--gt-s-3));
+  overflow-y: auto;
   padding: var(--gt-s-6);
   text-align: center;
   background: var(--gt-hud);
@@ -1276,22 +1383,168 @@ html, body {
     var(--gt-bloom-sm);
 }
 #pause-buttons #pause-resume:hover { color: var(--gt-ink-on-lit); filter: brightness(1.12); }
+#pause-options {
+  display: grid; gap: var(--gt-s-3);
+  margin-top: var(--gt-s-4);
+  padding-top: var(--gt-s-4);
+  border-top: 1px solid var(--gt-edge-hair);
+}
 #pause-quality {
   display: flex; gap: var(--gt-s-1); justify-content: center; align-items: center;
-  margin-top: var(--gt-s-3);
 }
-#pause-quality .ps-label {
+#pause-options .ps-label {
   margin-right: var(--gt-s-2);
   font-family: var(--gt-font-ui);
   font-size: var(--gt-t-xs); font-weight: 600;
   letter-spacing: var(--gt-track-label);
   color: var(--gt-ink-3);
 }
+
+/* Volume: three rows of label · slider · value, then MUTE (also the M key).
+   The track is the loading bar's well with the signal fill; main.js writes
+   --fill so WebKit/Blink can draw the filled part (Firefox has ::-moz-range-
+   progress for that). */
+#pause-volume { display: grid; gap: var(--gt-s-1); }
+.pv-row {
+  display: grid;
+  grid-template-columns: 58px 1fr 3.2ch;
+  align-items: center;
+  gap: var(--gt-s-2);
+  text-align: left;
+  cursor: pointer;
+}
+.pv-row output {
+  font-family: var(--gt-font-ui);
+  font-size: var(--gt-t-xs); font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--gt-ink-2);
+}
+#pause-volume input[type="range"] {
+  --fill: 100%;
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%; height: 26px;
+  margin: 0;
+  background: transparent;
+  border-radius: var(--gt-r-2);
+  cursor: pointer;
+}
+#pause-volume input[type="range"]::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: var(--gt-r-1);
+  border: 1px solid var(--gt-edge-hair);
+  background: linear-gradient(90deg, var(--gt-sig) var(--fill), var(--gt-void) var(--fill));
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.8);
+}
+#pause-volume input[type="range"]::-moz-range-track {
+  height: 6px;
+  border-radius: var(--gt-r-1);
+  border: 1px solid var(--gt-edge-hair);
+  background: var(--gt-void);
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.8);
+}
+#pause-volume input[type="range"]::-moz-range-progress {
+  height: 6px;
+  border-radius: var(--gt-r-1);
+  background: var(--gt-sig);
+}
+#pause-volume input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px; height: 16px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: var(--gt-ink-1);
+  border: 2px solid var(--gt-sig-dk);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+}
+#pause-volume input[type="range"]::-moz-range-thumb {
+  width: 12px; height: 12px;
+  border-radius: 50%;
+  background: var(--gt-ink-1);
+  border: 2px solid var(--gt-sig-dk);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+}
+#pause-mute { justify-self: center; margin-top: var(--gt-s-2); min-width: 96px; }
 #pause-hint {
   margin-top: var(--gt-s-3);
   font-size: var(--gt-t-xs);
   line-height: var(--gt-lh-body);
   color: var(--gt-ink-3);
+}
+
+/* ================= MODE LOADING / GRAPHICS RESET =================
+   Two more cards in the pause card's plate. The loading sweep is a transform
+   animation, so the compositor keeps it moving while the main thread is busy
+   building the mode (main.js waits for one paint before it starts). */
+#mode-loading, #gl-lost {
+  position: fixed; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  padding: var(--gt-s-4);
+  pointer-events: auto;   /* the cards underneath must not take a second click */
+}
+#mode-loading { z-index: 44; background: rgba(5, 6, 13, 0.45); }
+#gl-lost { z-index: 60; background: rgba(5, 6, 13, 0.82); }
+.ml-card, .gl-card {
+  width: min(360px, 90vw);
+  padding: var(--gt-s-6);
+  text-align: center;
+  background: var(--gt-hud);
+  border: 1px solid var(--gt-edge-bezel);
+  border-radius: var(--gt-r-4);
+  box-shadow: var(--gt-e-4);
+}
+.ml-label {
+  font-family: var(--gt-font-ui);
+  font-size: var(--gt-t-xs); font-weight: 600;
+  letter-spacing: var(--gt-track-tag);
+  color: var(--gt-ink-3);
+}
+#ml-title, .gl-card h2 {
+  margin-top: var(--gt-s-1);
+  font-family: var(--gt-font-ui);
+  font-size: var(--gt-t-lg); font-weight: 700;
+  letter-spacing: var(--gt-track-head);
+  line-height: var(--gt-lh-head);
+  color: var(--gt-ink-1);
+}
+.ml-card .loadbar { width: 100%; margin-top: var(--gt-s-5); }
+.ml-sweep {
+  width: 40%; height: 100%;
+  border-radius: var(--gt-r-1);
+  background: var(--gt-sig);
+  box-shadow: 0 0 14px -2px var(--gt-sig);
+  animation: ml-sweep 1.1s var(--gt-ease-soft) infinite;
+}
+@keyframes ml-sweep {
+  0%   { transform: translateX(-100%); }
+  100% { transform: translateX(250%); }
+}
+.gl-card p {
+  margin-top: var(--gt-s-3);
+  font-size: var(--gt-t-sm);
+  line-height: var(--gt-lh-body);
+  color: var(--gt-ink-2);
+}
+
+/* ?dev=1 probe (main.js): fps · draw calls · triangles · programs */
+#dev-stats {
+  position: fixed;
+  left: calc(8px + env(safe-area-inset-left, 0px));
+  bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  z-index: 70;
+  padding: 4px 8px;
+  font-family: var(--gt-font-mono);
+  font-size: 11px;
+  line-height: 1.35;
+  white-space: pre-wrap;
+  max-width: calc(100vw - 16px);
+  color: var(--gt-green-ink);
+  background: rgba(6, 7, 10, 0.85);
+  border: 1px solid var(--gt-edge-hair);
+  border-radius: var(--gt-r-1);
+  pointer-events: none;
 }
 
 @media (max-width: 640px) {
@@ -1330,10 +1583,14 @@ html, body {
   #topbar button, #quality-select button,
   #phase-select button, #cam-select button, #kit-select button,
   #dlg-buttons button, #help-close, #wars-restart,
-  #pause-buttons button, #pause-quality button {
+  #pause-buttons button, #pause-quality button,
+  #pause-mute, #gl-reload {
     min-width: 44px;
     min-height: 44px;
   }
+  #pause-volume input[type="range"] { height: 44px; }
+  #pause-volume input[type="range"]::-webkit-slider-thumb { width: 24px; height: 24px; margin-top: -10px; }
+  #pause-volume input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; }
   #phase-select { bottom: 204px; }
   #cam-select { bottom: 270px; }
 }
@@ -1351,6 +1608,13 @@ html, body {
        elevation shadow and drew no ring at all. Every control is therefore
        listed at the specificity of the rule that styles it. */
 #enter-btn:focus-visible,
+#reload-btn:focus-visible,
+#gl-reload:focus-visible,
+#pause-mute:focus-visible,
+#pause-volume input:focus-visible,
+.credit a:focus-visible,
+.menu-credit a:focus-visible,
+.help-credit a:focus-visible,
 #topbar button:focus-visible,
 #quality-select button:focus-visible,
 #phase-select button:focus-visible,
@@ -1374,6 +1638,7 @@ html, body {
    own line to stay on top of it. */
 #quality-select button.active:focus-visible,
 #pause-quality button.active:focus-visible,
+#pause-mute.active:focus-visible,
 #phase-select button.active:focus-visible,
 #kit-select button.active:focus-visible,
 #dlg-buttons #dlg-accept:focus-visible,
@@ -1392,30 +1657,59 @@ html, body {
    nothing. Same bug class as --gt-bloom-*, so the ring is written out here.
    (ds.css's own .gt-plate:focus-visible has the same dead override.) */
 #enter-btn:focus-visible,
+#reload-btn:focus-visible,
+#gl-reload:focus-visible,
 #help-close:focus-visible,
 #wars-restart:focus-visible,
 #dlg-buttons #dlg-accept:focus-visible,
 #pause-buttons #pause-resume:focus-visible,
 #quality-select button.active:focus-visible,
 #pause-quality button.active:focus-visible,
+#pause-mute.active:focus-visible,
 #phase-select button.active:focus-visible,
 #kit-select button.active:focus-visible {
   box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 4px #07090C;
 }
 /* The enter button's pulse animates filter, not box-shadow, so it cannot eat
    the ring; only the hover lift needs holding still. */
-#enter-btn:focus-visible { transform: none; }
+#enter-btn:focus-visible, #reload-btn:focus-visible { transform: none; }
+
+/* Controller navigation. A pad moves focus with element.focus(), which is not
+   :focus-visible in every browser (it inherits the last pointer's "no ring"
+   state), so main.js puts .pad-nav on <body> while a pad drives the UI and the
+   same rings are drawn for plain :focus under it. The lit faces get the
+   inverted ring, as above. */
+body.pad-nav .mode-card:focus,
+body.pad-nav #pause-buttons button:focus,
+body.pad-nav #pause-options button:focus,
+body.pad-nav #pause-volume input:focus,
+body.pad-nav #help-close:focus,
+body.pad-nav #enter-btn:focus {
+  outline: none;
+  box-shadow: var(--gt-focus-ring);
+}
+body.pad-nav .mode-card:focus::before { opacity: 1; }
+body.pad-nav #pause-buttons #pause-resume:focus,
+body.pad-nav #pause-options button.active:focus,
+body.pad-nav #help-close:focus,
+body.pad-nav #enter-btn:focus {
+  box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 4px #07090C;
+}
 
 /* ================= MOTION PREFERENCE =================
    ds.css already collapses durations globally. These are the transforms that
    would still read as a jump at 0.01ms, plus the two loops on this surface. */
 @media (prefers-reduced-motion: reduce) {
   #enter-btn, #enter-btn:hover, #enter-btn:active,
+  #reload-btn:hover, #reload-btn:active,
   .mode-card:hover, .card:hover, .gt:hover, .gt:active,
   #wars-restart:hover, #wars-restart:active,
   #help-close:hover, #help-close:active,
+  #gl-reload:hover, #gl-reload:active,
   #dlg-buttons #dlg-accept:hover { transform: none; }
   #enter-btn { animation: none; }
+  /* a still, half-lit bar still says "working" */
+  .ml-sweep { animation: none; width: 100%; opacity: 0.55; }
   #bonus-banner { animation: none; transform: translateX(-50%); opacity: 1; }
   .pad.hit { transform: none; }
 }

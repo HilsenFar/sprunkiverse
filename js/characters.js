@@ -137,7 +137,22 @@ const G = {
   earCone: new THREE.ConeGeometry(0.15, 0.3, 8),
   fin: new THREE.ConeGeometry(0.3, 0.7, 4),
   sideFin: new THREE.ConeGeometry(0.14, 0.4, 4),
+  trunk: new THREE.CylinderGeometry(0.16, 0.2, 0.5, 10),
 };
+// every procedural rig (the player, Wars units, fallbacks) draws with these:
+// a caller that disposes a rig's geometry would force a re-upload for all
+for (const g of Object.values(G)) g.userData.shared = true;
+
+/**
+ * Free what a rig owns — its materials — for either rig kind. Shared
+ * geometry (G here, the costume templates in sprites3d.js) is never touched.
+ * Safe to call twice.
+ */
+export function disposeRig(rig) {
+  if (!rig) return;
+  if (typeof rig.dispose === 'function') { rig.dispose(); return; }
+  for (const m of Object.values(rig.mats ?? {})) m?.dispose?.();
+}
 
 function bodyMaterial(color) {
   return new THREE.MeshPhysicalMaterial({
@@ -152,6 +167,28 @@ function accentMaterial(color) {
 }
 
 // ---------------- rig ----------------
+
+const BLINK_T = 0.14;                   // one blink, closed and open again
+const LAND_K = 180, LAND_D = 12;        // landing squash: bouncy (damping ratio ~0.45)
+const SPRING_K = 260, SPRING_D = 20;    // head/arms: damping ratio ~0.6, ~8% overshoot
+
+/**
+ * Semi-implicit spring of one joint angle toward its target. Steps of 0.1 s
+ * or more (portrait renders, a stalled tab) snap to the pose, as the old
+ * dt*10 lerp did, instead of launching the joint.
+ */
+function springTo(rot, axis, vel, i, target, dt) {
+  if (dt >= 0.1) { rot[axis] = target; vel[i] = 0; return; }
+  const n = Math.max(1, Math.ceil(dt * 60));
+  const h = dt / n;
+  let x = rot[axis], v = vel[i];
+  for (let s = 0; s < n; s++) {
+    v += (SPRING_K * (target - x) - SPRING_D * v) * h;
+    x += v * h;
+  }
+  rot[axis] = x;
+  vel[i] = v;
+}
 
 export function createSprunki(spec, { scale = 1 } = {}) {
   const mats = {
@@ -262,12 +299,13 @@ export function createSprunki(spec, { scale = 1 } = {}) {
       break;
     }
     case 'treecrown': {
-      const crownMat = new THREE.MeshStandardMaterial({ color: spec.accent, roughness: 0.8 });
-      const trunk = M(new THREE.CylinderGeometry(0.16, 0.2, 0.5, 10), mats.body);
+      // in mats so disposing the rig frees it (it used to leak per rig)
+      mats.crown = new THREE.MeshStandardMaterial({ color: spec.accent, roughness: 0.8 });
+      const trunk = M(G.trunk, mats.body);
       trunk.position.y = -0.05;
       headGrp.add(trunk);
       for (const [x, y, z, s] of [[0, 0.42, 0, 1.2], [-0.28, 0.28, 0.06, 0.85], [0.28, 0.3, -0.04, 0.9], [0, 0.34, -0.26, 0.8]]) {
-        const ball = M(G.crownBall, crownMat);
+        const ball = M(G.crownBall, mats.crown);
         ball.position.set(x, y, z);
         ball.scale.setScalar(s);
         headGrp.add(ball);
@@ -305,6 +343,9 @@ export function createSprunki(spec, { scale = 1 } = {}) {
     if (glowEyes) { eyeL.scale.setScalar(1.25); eyeR.scale.setScalar(1.25); }
     face.add(eyeL, eyeR);
   }
+  // the eyes that blink (screen heads show pixels instead)
+  const lids = cyclops ? [eyeL] : spec.head !== 'screen' ? [eyeL, eyeR] : [];
+  for (const e of lids) e.userData.baseScale = e.scale.y;
   const pupils = [];
   const addPupil = (eye, s = 1) => {
     const p = M(G.pupil, mats.pupil);
@@ -425,6 +466,10 @@ export function createSprunki(spec, { scale = 1 } = {}) {
     _t: Math.random() * 10,
     _walkPhase: Math.random() * 10,
     _blink: Math.random() * 4,
+    _eyeInt: baseEyeInt,                // open-eye glow; a blink dims it
+    _spring: new Float32Array(7),       // joint velocities: head x/z/y, arms x/x/z/z
+    _sy: 1, _sx: 1,                     // eased body squash, before the landing spring
+    _sq: 0, _sqV: 0,                    // landing squash spring (0 = rest)
     height: 1.8 * scale,
     tint: 'normal',
   };
@@ -438,6 +483,7 @@ export function createSprunki(spec, { scale = 1 } = {}) {
       mats.eye.color.set(color);
       mats.eye.emissive.set(emissive);
       mats.eye.emissiveIntensity = intensity;
+      rig._eyeInt = intensity;
       mats.pupil.color.set(pupilColor);
       for (const p of pupils) p.scale.setScalar(p.userData.baseScale * pupilScale);
     };
@@ -480,31 +526,47 @@ export function createSprunki(spec, { scale = 1 } = {}) {
     }
   };
 
+  /** Touchdown: a squash that springs back (full 0.8 squash at |velY| >= 7). */
+  rig.land = (impact = 7) => {
+    rig._sq = Math.min(rig._sq, -0.2 * clamp(Math.abs(impact) / 7, 0, 1));
+    rig._sqV = 0;
+  };
+
+  /** Free the rig's own materials (the G geometries are shared). */
+  rig.dispose = () => {
+    if (rig._disposed) return;
+    rig._disposed = true;
+    for (const m of Object.values(mats)) m.dispose();
+  };
+
   /**
-   * state: { anim, beat, speed, energy }
+   * state: { anim, beat, speed, energy, level, velY }
    * anim: idle | walk | dance | sing | work | sleep | panic | greet | talk
+   *     | jump | fall | air (jump or fall, picked by velY)
    */
   rig.update = (dt, state = {}) => {
-    const { anim = 'idle', beat = 0, speed = 0, energy = 0.5, level } = state;
+    const { anim = 'idle', beat = 0, speed = 0, energy = 0.5, level, velY = 0 } = state;
     rig._t += dt;
     const t = rig._t;
 
-    // blink
+    // blink: the eyes close and open over 0.14 s (the pupils ride along as
+    // children); glowing eyes dim with them so no bright slit is left
     rig._blink -= dt;
     if (rig._blink < 0) rig._blink = 2.4 + Math.random() * 3;
-    const blink = rig._blink < 0.12 ? 0.1 : 1;
-    for (const p of pupils) p.scale.y = blink * (p.scale.x);
+    const shut = rig._blink < BLINK_T ? Math.sin((rig._blink / BLINK_T) * Math.PI) : 0;
+    for (const e of lids) e.scale.y = e.userData.baseScale * (1 - 0.9 * shut);
+    mats.eye.emissiveIntensity = rig._eyeInt * (1 - 0.75 * shut);
 
     // defaults each frame (poses lerp toward targets)
     let bobY = 0, squash = 1, headNod = 0, headTilt = 0, headYaw = 0;
     let armLx = 0, armRx = 0, armLz = -0.22, armRz = 0.22;
-    let legLx = 0, legRx = 0, leanX = 0;
+    let legLx = 0, legRx = 0, legLz = 0, legRz = 0, leanX = 0;
     let mouthScale = 1;
 
     const beatPh = beat % 1;
     const beatPulse = Math.pow(1 - beatPh, 2);           // 1 at beat, decays
 
-    switch (anim) {
+    switch (anim === 'air' ? (velY > 0 ? 'jump' : 'fall') : anim) {
       case 'walk': {
         rig._walkPhase += dt * (4.5 + speed * 1.4);
         const w = rig._walkPhase;
@@ -577,6 +639,21 @@ export function createSprunki(spec, { scale = 1 } = {}) {
         armLz = -0.4; armRz = 0.5;
         break;
       }
+      case 'jump': {
+        // take-off: arms swing up and back, knees tuck, the body stretches
+        armLz = -2.3; armRz = 2.3; armLx = armRx = 0.5;
+        legLx = -0.7; legRx = 0.3;
+        squash = 1.06;
+        headNod = -0.1;
+        break;
+      }
+      case 'fall': {
+        // coming down: arms out for balance, legs apart reaching for the ground
+        armLz = -1.3; armRz = 1.3; armLx = armRx = -0.25;
+        legLx = 0.25; legRx = -0.35; legLz = -0.14; legRz = 0.14;
+        headNod = -0.15;
+        break;
+      }
       default: { // idle
         bobY = Math.sin(t * 1.7) * 0.02;
         headYaw = Math.sin(t * 0.5) * 0.12;
@@ -590,18 +667,35 @@ export function createSprunki(spec, { scale = 1 } = {}) {
 
     const L = (cur, target) => lerp(cur, target, clamp(dt * 10, 0, 1));
     inner.position.y = L(inner.position.y, bobY);
-    inner.scale.y = L(inner.scale.y, squash);
-    inner.scale.x = inner.scale.z = L(inner.scale.x, 1 / Math.sqrt(squash));
     inner.rotation.x = L(inner.rotation.x, leanX);
-    headGrp.rotation.x = L(headGrp.rotation.x, headNod);
-    headGrp.rotation.z = L(headGrp.rotation.z, headTilt);
-    headGrp.rotation.y = L(headGrp.rotation.y, headYaw);
-    armL.rotation.x = L(armL.rotation.x, armLx);
-    armR.rotation.x = L(armR.rotation.x, armRx);
-    armL.rotation.z = L(armL.rotation.z, armLz);
-    armR.rotation.z = L(armR.rotation.z, armRz);
+    // body squash eases as before; a landing rides a bouncy spring on top
+    rig._sy = L(rig._sy, squash);
+    rig._sx = L(rig._sx, 1 / Math.sqrt(squash));
+    if (rig._sq !== 0 || rig._sqV !== 0) {
+      const n = Math.min(8, Math.ceil(dt * 60));
+      for (let i = 0; i < n; i++) {
+        const h = dt / n;
+        rig._sqV += (-LAND_K * rig._sq - LAND_D * rig._sqV) * h;
+        rig._sq += rig._sqV * h;
+      }
+      if (Math.abs(rig._sq) < 1e-4 && Math.abs(rig._sqV) < 1e-3) rig._sq = rig._sqV = 0;
+    }
+    const land = 1 + rig._sq;
+    inner.scale.y = rig._sy * land;
+    inner.scale.x = inner.scale.z = rig._sx / Math.sqrt(land);
+    // head and arms follow through: a light spring overshoots a touch
+    const v = rig._spring;
+    springTo(headGrp.rotation, 'x', v, 0, headNod, dt);
+    springTo(headGrp.rotation, 'z', v, 1, headTilt, dt);
+    springTo(headGrp.rotation, 'y', v, 2, headYaw, dt);
+    springTo(armL.rotation, 'x', v, 3, armLx, dt);
+    springTo(armR.rotation, 'x', v, 4, armRx, dt);
+    springTo(armL.rotation, 'z', v, 5, armLz, dt);
+    springTo(armR.rotation, 'z', v, 6, armRz, dt);
     legL.rotation.x = L(legL.rotation.x, legLx);
     legR.rotation.x = L(legR.rotation.x, legRx);
+    legL.rotation.z = L(legL.rotation.z, legLz);
+    legR.rotation.z = L(legR.rotation.z, legRz);
     mouth.scale.x = L(mouth.scale.x, mouthScale * mouthBaseX);
     mouth.scale.y = L(mouth.scale.y, mouthScale * mouthBaseY);
   };
@@ -664,6 +758,11 @@ export function createSeaSprunki(spec, { scale = 1 } = {}) {
   root.scale.setScalar(scale);
 
   const rig = { group: root, spec, mats, _t: Math.random() * 10 };
+  rig.dispose = () => {
+    if (rig._disposed) return;
+    rig._disposed = true;
+    for (const m of Object.values(mats)) m.dispose();
+  };
   rig.update = (dt, speed = 1) => {
     rig._t += dt;
     const t = rig._t;
@@ -676,14 +775,19 @@ export function createSeaSprunki(spec, { scale = 1 } = {}) {
 
 // ---------------- portraits ----------------
 
-/** Render a head-shot for every spec → Map(id → dataURL). */
-export function renderPortraits(specs, size = 160) {
-  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-  renderer.setSize(size, size);
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+const PORTRAIT_BG = 0x0b0d1c;
 
+/**
+ * Render a head-shot for every spec → Map(id → dataURL).
+ *
+ * Pass the game's renderer to draw off-screen through its context. Without
+ * one, a throwaway context is created and released straight away: browsers
+ * cap live WebGL contexts and evict the OLDEST one (the game's) first, and
+ * a disposed renderer alone keeps its context until garbage collection.
+ */
+export function renderPortraits(specs, size = 160, renderer = null) {
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x0b0d1c);
+  scene.background = new THREE.Color(PORTRAIT_BG);
   scene.add(new THREE.HemisphereLight(0x9aa4ff, 0x1a1030, 1.6));
   const key = new THREE.DirectionalLight(0xffffff, 2.4);
   key.position.set(1.5, 2.5, 3);
@@ -697,14 +801,122 @@ export function renderPortraits(specs, size = 160) {
   camera.lookAt(0, 1.12, 0);
 
   const map = new Map();
-  for (const spec of specs) {
-    const rig = createSprunki(spec);
-    scene.add(rig.group);
-    rig.update(0.1, { anim: 'idle' });
-    renderer.render(scene, camera);
-    map.set(spec.id, renderer.domElement.toDataURL('image/png'));
-    scene.remove(rig.group);
+  const shoot = (draw) => {
+    for (const spec of specs) {
+      const rig = createSprunki(spec);
+      scene.add(rig.group);
+      rig._blink = BLINK_T + 1;               // a card shows open eyes, never a blink
+      rig.update(0.1, { anim: 'idle' });
+      map.set(spec.id, draw());
+      scene.remove(rig.group);
+      rig.dispose();
+    }
+  };
+
+  if (renderer) {
+    try {
+      portraitsVia(renderer, scene, camera, size, shoot);
+      return map;
+    } catch (err) {
+      console.warn('portraits: off-screen render failed, using a throwaway context', err);
+      map.clear();
+    }
   }
-  renderer.dispose();
+
+  const own = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  own.setSize(size, size);
+  own.toneMapping = THREE.ACESFilmicToneMapping;
+  try {
+    shoot(() => {
+      own.render(scene, camera);
+      return own.domElement.toDataURL('image/png');
+    });
+  } finally {
+    own.dispose();
+    own.forceContextLoss();
+  }
   return map;
+}
+
+// Off-screen targets skip three's tone mapping and sRGB encoding, so the
+// copy pass applies both itself — ACES at exposure 1, exactly what the old
+// standalone portrait renderer showed — and lays the result over the
+// background the way the canvas did (the background is never tone-mapped).
+const PORTRAIT_COPY = /* glsl */`
+uniform sampler2D tSrc;
+uniform vec3 uBg;
+varying vec2 vUv;
+vec3 portraitFit( vec3 v ) {
+  vec3 a = v * ( v + 0.0245786 ) - 0.000090537;
+  vec3 b = v * ( 0.983729 * v + 0.4329510 ) + 0.238081;
+  return a / b;
+}
+vec3 portraitACES( vec3 c ) {
+  const mat3 IN = mat3( vec3( 0.59719, 0.07600, 0.02840 ), vec3( 0.35458, 0.90834, 0.13383 ), vec3( 0.04823, 0.01566, 0.83777 ) );
+  const mat3 OUT = mat3( vec3( 1.60475, -0.10208, -0.00327 ), vec3( -0.53108, 1.10813, -0.07276 ), vec3( -0.07367, -0.00605, 1.07602 ) );
+  return clamp( OUT * portraitFit( IN * ( c / 0.6 ) ), 0.0, 1.0 );
+}
+vec3 portraitSRGB( vec3 c ) {
+  return mix( c * 12.92, 1.055 * pow( c, vec3( 1.0 / 2.4 ) ) - 0.055, step( 0.0031308, c ) );
+}
+void main() {
+  vec4 s = texture2D( tSrc, vUv );
+  float a = clamp( s.a, 0.0, 1.0 );
+  vec3 c = a > 0.0 ? portraitSRGB( portraitACES( s.rgb / a ) ) : uBg;
+  gl_FragColor = vec4( mix( uBg, c, a ), 1.0 );
+}`;
+
+function portraitsVia(renderer, scene, camera, size, shoot) {
+  const bg = new THREE.Color(PORTRAIT_BG);
+  const bgSRGB = bg.getRGB({ r: 0, g: 0, b: 0 }, THREE.SRGBColorSpace);
+  const src = new THREE.WebGLRenderTarget(size, size, { type: THREE.HalfFloatType, samples: 4 });
+  const dst = new THREE.WebGLRenderTarget(size, size);
+  const copy = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+    uniforms: { tSrc: { value: src.texture }, uBg: { value: new THREE.Vector3(bgSRGB.r, bgSRGB.g, bgSRGB.b) } },
+    vertexShader: 'varying vec2 vUv;\nvoid main() { vUv = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }',
+    fragmentShader: PORTRAIT_COPY,
+    depthTest: false, depthWrite: false,
+  }));
+  copy.frustumCulled = false;
+  const copyScene = new THREE.Scene();
+  copyScene.add(copy);
+
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const image = ctx.createImageData(size, size);
+  const pixels = new Uint8Array(size * size * 4);
+  const row = size * 4;
+
+  // everything the game's frame relies on goes back exactly as it was
+  const prevTarget = renderer.getRenderTarget();
+  const prevClear = renderer.getClearColor(new THREE.Color());
+  const prevAlpha = renderer.getClearAlpha();
+  const prevAutoClear = renderer.autoClear;
+  scene.background = null;                    // transparent: the copy pass lays the background
+  try {
+    renderer.autoClear = true;
+    renderer.setClearColor(0x000000, 0);
+    shoot(() => {
+      renderer.setRenderTarget(src);
+      renderer.render(scene, camera);
+      renderer.setRenderTarget(dst);
+      renderer.render(copyScene, camera);
+      renderer.readRenderTargetPixels(dst, 0, 0, size, size, pixels);
+      for (let y = 0; y < size; y++) {        // GL rows run bottom-up
+        image.data.set(pixels.subarray((size - 1 - y) * row, (size - y) * row), y * row);
+      }
+      ctx.putImageData(image, 0, 0);
+      return canvas.toDataURL('image/png');
+    });
+  } finally {
+    renderer.setRenderTarget(prevTarget);
+    renderer.setClearColor(prevClear, prevAlpha);
+    renderer.autoClear = prevAutoClear;
+    scene.background = bg;
+    src.dispose();
+    dst.dispose();
+    copy.geometry.dispose();
+    copy.material.dispose();
+  }
 }

@@ -9,7 +9,10 @@
 <html lang="en" data-gt="sprunkiverse">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<!-- viewport-fit=cover: the canvas runs under a notch or cutout in landscape
+     instead of being letterboxed; style.css keeps the HUD inside the
+     env(safe-area-inset-*) insets. -->
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>JASON'S SPRUNKIVERSE — 3D</title>
 <meta name="theme-color" content="#0d1024" />
 <link rel="manifest" href="manifest.webmanifest" />
@@ -19,8 +22,14 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black" />
 <meta name="apple-mobile-web-app-title" content="Jason's Sprunki" />
-<!-- GITATO Design System v2 — must load BEFORE the surface stylesheet so the
-     surface can still override it. -->
+<!-- GITATO Design System v2.1 — must load BEFORE the surface stylesheet so the
+     surface can still override it. The faces are self-hosted (fonts.css +
+     fonts/, SIL OFL): no third-party origin, and the service worker precaches
+     them, so the logo keeps Orbitron offline. The two preloads are the faces
+     the title screen paints first. -->
+<link rel="preload" href="fonts/orbitron-800.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="preload" href="fonts/chakra-petch-700.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="stylesheet" href="fonts.css" />
 <link rel="stylesheet" href="ds.css" />
 <link rel="stylesheet" href="css/style.css" />
 <script type="importmap">
@@ -46,10 +55,41 @@
       <div class="loadbar"><div id="loadbar-fill"></div></div>
       <p id="load-status">warming up the stage…</p>
     </div>
+    <!-- main.js says TAP on touch screens -->
     <button id="enter-btn" class="hidden" type="button">CLICK TO ENTER</button>
-    <p class="credit">fan-made homage to Incredibox / Sprunki &middot; original Sprunki characters by NyankoBfLol (Scratch, CC BY-SA 2.0) &middot; music synthesized in-browser</p>
+    <!-- shown by the inline boot guard at the end of <body> when the 3D engine
+         never arrives (blocked CDN, first visit offline) -->
+    <button id="reload-btn" class="hidden" type="button">RELOAD</button>
+    <p class="credit">fan-made homage to Incredibox / Sprunki &middot; original Sprunki characters by NyankoBfLol (Scratch, <a href="https://creativecommons.org/licenses/by-sa/2.0/" target="_blank" rel="noopener">CC BY-SA 2.0</a>) &middot; music synthesized in-browser</p>
   </div>
 </div>
+
+<!-- ============ MODE LOADING ============ -->
+<!-- First entry into a mode builds its world and compiles its shaders; this
+     plate covers that wait. main.js fills in the mode's name. -->
+<div id="mode-loading" class="hidden" role="status" aria-live="polite">
+  <div class="ml-card">
+    <p class="ml-label">LOADING</p>
+    <p id="ml-title">SPRUNKI WORLD</p>
+    <div class="loadbar"><div class="ml-sweep"></div></div>
+  </div>
+</div>
+
+<!-- ============ GRAPHICS RESET ============ -->
+<!-- WebGL context loss (Android drops the GPU context of a backgrounded app
+     under memory pressure). main.js pauses, waits for the restore, and offers
+     RELOAD if it never comes. -->
+<div id="gl-lost" class="hidden" role="alertdialog" aria-modal="true" aria-labelledby="gl-title" aria-describedby="gl-text">
+  <div class="gl-card">
+    <h2 id="gl-title">GRAPHICS RESET</h2>
+    <p id="gl-text">The 3D view was reset by the device. Waiting for it to come back…</p>
+    <button id="gl-reload" class="hidden" type="button">RELOAD</button>
+  </div>
+</div>
+
+<!-- Toasts live outside #hud so they also reach the menu and sit above the
+     pause backdrop (a controller connecting, the sound being muted). -->
+<div id="toast" role="status" aria-live="polite"></div>
 
 <!-- ============ MAIN MENU ============ -->
 <div id="menu" class="hidden">
@@ -90,6 +130,9 @@
       <span class="mc-go">COMMAND <svg class="gi" aria-hidden="true"><use href="icons.svg#gi-chevron-right"></use></svg></span>
     </button>
   </div>
+  <!-- The title's credit fades with the title; this one stays for the whole
+       session. CC BY-SA asks for the licence URI, not just its name. -->
+  <p class="menu-credit">Fan-made homage to Incredibox / Sprunki &middot; Sprunki characters &amp; sounds by NyankoBfLol (Scratch) &middot; <a href="https://creativecommons.org/licenses/by-sa/2.0/" target="_blank" rel="noopener">CC BY-SA 2.0</a></p>
 </div>
 
 <!-- ============ SHARED HUD ============ -->
@@ -109,7 +152,6 @@
     </div>
   </div>
 
-  <div id="toast"></div>
   <div id="bonus-banner" class="hidden"><svg class="gi" aria-hidden="true"><use href="icons.svg#gi-star"></use></svg>SPRUNK MODE<svg class="gi" aria-hidden="true"><use href="icons.svg#gi-star"></use></svg></div>
 
   <!-- ===== MIXER HUD ===== -->
@@ -212,12 +254,15 @@
     <h2 id="help-title">HOW TO PLAY</h2>
     <ul id="help-list"></ul>
     <button id="help-close" type="button">GOT IT</button>
+    <p class="help-credit">Sprunki characters &amp; sounds by NyankoBfLol (Scratch) &middot; <a href="https://creativecommons.org/licenses/by-sa/2.0/" target="_blank" rel="noopener">CC BY-SA 2.0</a></p>
   </div>
 
   <!-- ===== PAUSE ===== -->
   <!-- ESC, a pad's Start button or Android back. main.js stops the mode's
-       update() while this is up; the frozen scene stays visible behind the
-       dimmed backdrop. #pause-quality mirrors #quality-select (same data-q). -->
+       update() and suspends the audio while this is up; the frozen scene stays
+       visible behind the dimmed backdrop. #pause-quality mirrors
+       #quality-select (same data-q). Every setting in #pause-options is
+       remembered between launches (js/core/save.js). -->
   <div id="pause-panel" class="hidden">
     <div id="pause-card" role="dialog" aria-modal="true" aria-labelledby="pause-title">
       <h2 id="pause-title">PAUSED</h2>
@@ -225,21 +270,45 @@
       <div id="pause-buttons">
         <button id="pause-resume" type="button">RESUME</button>
         <button id="pause-restart" type="button">RESTART</button>
-        <button id="pause-settings" type="button" aria-expanded="false" aria-controls="pause-quality">SETTINGS</button>
+        <button id="pause-settings" type="button" aria-expanded="false" aria-controls="pause-options">SETTINGS</button>
         <button id="pause-quit" type="button">QUIT</button>
       </div>
-      <div id="pause-quality" class="hidden">
-        <span class="ps-label">QUALITY</span>
-        <button data-q="medium" type="button">MED</button>
-        <button data-q="high" class="active" type="button">HIGH</button>
-        <button data-q="ultra" type="button">ULTRA</button>
+      <div id="pause-options" class="hidden">
+        <div id="pause-quality">
+          <span class="ps-label">QUALITY</span>
+          <button data-q="medium" type="button">MED</button>
+          <button data-q="high" class="active" type="button">HIGH</button>
+          <button data-q="ultra" type="button">ULTRA</button>
+        </div>
+        <div id="pause-volume">
+          <label class="pv-row"><span class="ps-label">MASTER</span><input type="range" min="0" max="100" step="1" value="100" data-vol="master" aria-label="Master volume" /><output>100</output></label>
+          <label class="pv-row"><span class="ps-label">MUSIC</span><input type="range" min="0" max="100" step="1" value="100" data-vol="music" aria-label="Music volume" /><output>100</output></label>
+          <label class="pv-row"><span class="ps-label">SFX</span><input type="range" min="0" max="100" step="1" value="100" data-vol="sfx" aria-label="Sound effects volume" /><output>100</output></label>
+          <button id="pause-mute" type="button" aria-pressed="false" title="Mute all sound (M)">MUTE</button>
+        </div>
       </div>
       <p id="pause-hint"></p>
     </div>
   </div>
 </div>
 
-<script type="module" src="js/main.js"></script>
+<script>
+  // Boot guard. three.js comes from the CDN through the import map; if that
+  // host is blocked (school/office filters) or the first visit is offline, the
+  // module graph never loads, main.js never runs, and the title would say
+  // "warming up the stage…" forever. A failed fetch anywhere in the graph fires
+  // 'error' on the module script; slower failures hit the watchdog. Either one
+  // swaps in a message and a RELOAD button. Once main.js has run it owns the
+  // title, so both become no-ops.
+  window.__svBootFail = function (msg) {
+    if (window.__SPRUNKIVERSE__) return;
+    document.getElementById('load-status').textContent = msg;
+    document.getElementById('reload-btn').classList.remove('hidden');
+  };
+  document.getElementById('reload-btn').onclick = function () { location.reload(); };
+  setTimeout(function () { __svBootFail('Still loading. Check your connection, or reload.'); }, 20000);
+</script>
+<script type="module" src="js/main.js" onerror="__svBootFail('Could not load the 3D engine. Check your connection and reload.')"></script>
 <script>
   // no SW during local dev — it would serve stale modules to the reload flow
   if ('serviceWorker' in navigator && !['localhost', '127.0.0.1'].includes(location.hostname)) {

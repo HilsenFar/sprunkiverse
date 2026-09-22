@@ -1,85 +1,369 @@
 {
  "bpm": 100,
+ "horrorBpm": 140,
+ "loopBars": 2,
+ "horrorLoopBars": 4,
  "sounds": {
   "thump": {
    "normal": "assets/sprunki/sounds/thump.mp3",
-   "horror": "assets/sprunki/sounds/thump_h.mp3"
+   "horror": "assets/sprunki/sounds/thump_h.mp3",
+   "info": {
+    "normal": {
+     "sr": 44100,
+     "ch": 2,
+     "frames": 219122,
+     "delay": 1105
+    },
+    "horror": {
+     "sr": 44100,
+     "ch": 2,
+     "frames": 407728,
+     "delay": 1105
+    }
+   }
   },
   "snapp": {
    "normal": "assets/sprunki/sounds/snapp.mp3",
-   "horror": "assets/sprunki/sounds/snapp_h.mp3"
+   "horror": "assets/sprunki/sounds/snapp_h.mp3",
+   "info": {
+    "normal": {
+     "sr": 44100,
+     "ch": 2,
+     "frames": 228218,
+     "delay": 1105
+    },
+    "horror": {
+     "sr": 44100,
+     "ch": 2,
+     "frames": 508922,
+     "delay": 1105
+    }
+   }
   },
   "tika": {
    "normal": "assets/sprunki/sounds/tika.mp3",
-   "horror": "assets/sprunki/sounds/tika_h.mp3"
+   "horror": "assets/sprunki/sounds/tika_h.mp3",
+   "info": {
+    "normal": {
+     "sr": 48000,
+     "ch": 1,
+     "frames": 245100,
+     "delay": 1105
+    },
+    "horror": {
+     "sr": 48000,
+     "ch": 1,
+     "frames": 412928,
+     "delay": 1105
+    }
+   }
   },
   "funbot": {
    "normal": "assets/sprunki/sounds/funbot.mp3",
-   "horror": "assets/sprunki/sounds/funbot_h.mp3"
+   "horror": "assets/sprunki/sounds/funbot_h.mp3",
+   "info": {
+    "normal": {
+     "sr": 48000,
+     "ch": 1,
+     "frames": 230700,
+     "delay": 1105
+    },
+    "horror": {
+     "sr": 44100,
+     "ch": 2,
+     "frames": 303778,
+     "delay": 1105
+    }
+   }
   },
   "vineria": {
    "normal": "assets/sprunki/sounds/vineria.mp3",
-   "horror": "assets/sprunki/sounds/vineria_h.mp3"
+   "horror": "assets/sprunki/sounds/vineria_h.mp3",
+   "info": {
+    "normal": {
+     "sr": 44100,
+     "ch": 2,
+     "frames": 222429,
+     "delay": 1105
+    },
+    "horror": {
+     "sr": 44100,
+     "ch": 2,
+     "frames": 315394,
+     "delay": 1105
+    }
+   }
   },
   "gray": {
    "normal": "assets/sprunki/sounds/gray.mp3",
-   "horror": "assets/sprunki/sounds/gray_h.mp3"
+   "horror": "assets/sprunki/sounds/gray_h.mp3",
+   "info": {
+    "normal": {
+     "sr": 44100,
+     "ch": 2,
+     "frames": 212507,
+     "delay": 1105
+    },
+    "horror": {
+     "sr": 44100,
+     "ch": 2,
+     "frames": 316772,
+     "delay": 1105
+    }
+   }
   },
   "boom": {
    "normal": "assets/sprunki/sounds/boom.mp3",
-   "horror": "assets/sprunki/sounds/boom_h.mp3"
+   "horror": "assets/sprunki/sounds/boom_h.mp3",
+   "info": {
+    "normal": {
+     "sr": 44100,
+     "ch": 2,
+     "frames": 212231,
+     "delay": 1105
+    },
+    "horror": {
+     "sr": 48000,
+     "ch": 1,
+     "frames": 330213,
+     "delay": 1105
+    }
+   }
   },
   "wobb": {
    "normal": "assets/sprunki/sounds/wobb.mp3",
-   "horror": "assets/sprunki/sounds/wobb_h.mp3"
+   "horror": "assets/sprunki/sounds/wobb_h.mp3",
+   "info": {
+    "normal": {
+     "sr": 48000,
+     "ch": 1,
+     "frames": 230999,
+     "delay": 1105
+    },
+    "horror": {
+     "sr": 44100,
+     "ch": 2,
+     "frames": 409106,
+     "delay": 1105
+    }
+   }
   },
   "owakcx": {
    "normal": "assets/sprunki/sounds/owakcx.mp3",
-   "horror": "assets/sprunki/sounds/owakcx_h.mp3"
+   "horror": "assets/sprunki/sounds/owakcx_h.mp3",
+   "info": {
+    "normal": {
+     "sr": 48000,
+     "ch": 1,
+     "frames": 245700,
+     "delay": 1105
+    },
+    "horror": {
+     "sr": 44100,
+     "ch": 2,
+     "frames": 604997,
+     "delay": 1105,
+     "bars": 8
+    }
+   }
   },
   "chime": {
    "normal": "assets/sprunki/sounds/chime.mp3",
-   "horror": "assets/sprunki/sounds/chime_h.mp3"
+   "horror": "assets/sprunki/sounds/chime_h.mp3",
+   "info": {
+    "normal": {
+     "sr": 44100,
+     "ch": 2,
+     "frames": 270939,
+     "delay": 1105
+    },
+    "horror": {
+     "sr": 44100,
+     "ch": 2,
+     "frames": 354178,
+     "delay": 1105
+    }
+   }
   },
   "sun": {
    "normal": "assets/sprunki/sounds/sun.mp3",
-   "horror": "assets/sprunki/sounds/sun_h.mp3"
+   "horror": "assets/sprunki/sounds/sun_h.mp3",
+   "info": {
+    "normal": {
+     "sr": 44100,
+     "ch": 2,
+     "frames": 258812,
+     "delay": 1105
+    },
+    "horror": {
+     "sr": 44100,
+     "ch": 2,
+     "frames": 471319,
+     "delay": 1105
+    }
+   }
   },
   "nova": {
    "normal": "assets/sprunki/sounds/nova.mp3",
-   "horror": "assets/sprunki/sounds/nova_h.mp3"
+   "horror": "assets/sprunki/sounds/nova_h.mp3",
+   "info": {
+    "normal": {
+     "sr": 48000,
+     "ch": 1,
+     "frames": 231300,
+     "delay": 1105
+    },
+    "horror": {
+     "sr": 48000,
+     "ch": 1,
+     "frames": 578143,
+     "delay": 1105
+    }
+   }
   },
   "drift": {
    "normal": "assets/sprunki/sounds/drift.mp3",
-   "horror": "assets/sprunki/sounds/drift_h.mp3"
+   "horror": "assets/sprunki/sounds/drift_h.mp3",
+   "info": {
+    "normal": {
+     "sr": 44100,
+     "ch": 2,
+     "frames": 232628,
+     "delay": 1105
+    },
+    "horror": {
+     "sr": 48000,
+     "ch": 1,
+     "frames": 432428,
+     "delay": 1105
+    }
+   }
   },
   "simon": {
    "normal": "assets/sprunki/sounds/simon.mp3",
-   "horror": "assets/sprunki/sounds/simon_h.mp3"
+   "horror": "assets/sprunki/sounds/simon_h.mp3",
+   "info": {
+    "normal": {
+     "sr": 48000,
+     "ch": 1,
+     "frames": 231300,
+     "delay": 1105
+    },
+    "horror": {
+     "sr": 48000,
+     "ch": 1,
+     "frames": 330000,
+     "delay": 1105
+    }
+   }
   },
   "tunner": {
    "normal": "assets/sprunki/sounds/tunner.mp3",
-   "horror": "assets/sprunki/sounds/tunner_h.mp3"
+   "horror": "assets/sprunki/sounds/tunner_h.mp3",
+   "info": {
+    "normal": {
+     "sr": 48000,
+     "ch": 1,
+     "frames": 236453,
+     "delay": 1105
+    },
+    "horror": {
+     "sr": 44100,
+     "ch": 2,
+     "frames": 393159,
+     "delay": 1105
+    }
+   }
   },
   "lime": {
    "normal": "assets/sprunki/sounds/lime.mp3",
-   "horror": "assets/sprunki/sounds/lime_h.mp3"
+   "horror": "assets/sprunki/sounds/lime_h.mp3",
+   "info": {
+    "normal": {
+     "sr": 48000,
+     "ch": 1,
+     "frames": 231599,
+     "delay": 1105
+    },
+    "horror": {
+     "sr": 48000,
+     "ch": 1,
+     "frames": 401142,
+     "delay": 1105
+    }
+   }
   },
   "voxo": {
    "normal": "assets/sprunki/sounds/voxo.mp3",
-   "horror": "assets/sprunki/sounds/voxo_h.mp3"
+   "horror": "assets/sprunki/sounds/voxo_h.mp3",
+   "info": {
+    "normal": {
+     "sr": 48000,
+     "ch": 1,
+     "frames": 230700,
+     "delay": 1105
+    },
+    "horror": {
+     "sr": 48000,
+     "ch": 1,
+     "frames": 330671,
+     "delay": 1105
+    }
+   }
   },
   "mara": {
    "normal": "assets/sprunki/sounds/mara.mp3",
-   "horror": "assets/sprunki/sounds/mara_h.mp3"
+   "horror": "assets/sprunki/sounds/mara_h.mp3",
+   "info": {
+    "normal": {
+     "sr": 44100,
+     "ch": 2,
+     "frames": 426668,
+     "delay": 1105
+    },
+    "horror": {
+     "sr": 44100,
+     "ch": 2,
+     "frames": 407531,
+     "delay": 1105
+    }
+   }
   },
   "jevin": {
    "normal": "assets/sprunki/sounds/jevin.mp3",
-   "horror": "assets/sprunki/sounds/jevin_h.mp3"
+   "horror": "assets/sprunki/sounds/jevin_h.mp3",
+   "info": {
+    "normal": {
+     "sr": 48000,
+     "ch": 1,
+     "frames": 407699,
+     "delay": 1105
+    },
+    "horror": {
+     "sr": 44100,
+     "ch": 2,
+     "frames": 511088,
+     "delay": 1105
+    }
+   }
   },
   "echo": {
    "normal": "assets/sprunki/sounds/echo.mp3",
-   "horror": "assets/sprunki/sounds/echo_h.mp3"
+   "horror": "assets/sprunki/sounds/echo_h.mp3",
+   "info": {
+    "normal": {
+     "sr": 48000,
+     "ch": 1,
+     "frames": 623356,
+     "delay": 1105
+    },
+    "horror": {
+     "sr": 48000,
+     "ch": 1,
+     "frames": 624431,
+     "delay": 1105
+    }
+   }
   }
  }
 }

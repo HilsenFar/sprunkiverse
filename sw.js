@@ -10,7 +10,16 @@ const SHELL = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './ds.css',        // GITATO Design System v2 — loaded before css/style.css
+  './fonts.css',     // GITATO Design System v2.1 self-hosted faces — before ds.css
+  './fonts/orbitron-800.woff2',
+  './fonts/chakra-petch-500.woff2',
+  './fonts/chakra-petch-600.woff2',
+  './fonts/chakra-petch-700.woff2',
+  './fonts/barlow-400.woff2',
+  './fonts/barlow-500.woff2',
+  './fonts/barlow-600.woff2',
+  './fonts/barlow-700.woff2',
+  './ds.css',        // GITATO Design System v2.1 — loaded before css/style.css
   './icons.svg',     // gi-* icon sprite, referenced by <use href="icons.svg#…">
   './css/style.css',
   './js/main.js',
@@ -19,6 +28,9 @@ const SHELL = [
   './js/sprites3d.js',
   './js/core/utils.js',
   './js/core/engine.js',
+  './js/core/post.js',
+  './js/core/save.js',
+  './js/modes/menu.js',
   './js/modes/world.js',
   './js/modes/god.js',
   './js/modes/mixer.js',
@@ -26,9 +38,13 @@ const SHELL = [
   './js/modes/wars.js',
   './assets/sprunki/sprites.json',
   './assets/sprunki/sounds/sounds.json',
+  './assets/icons/icon-180.png',
   './assets/icons/icon-192.png',
   './assets/icons/icon-512.png',
+  './assets/icons/icon-maskable-512.png',
 ];
+// tools/check-precache.mjs diffs SHELL and CDN against every file the app
+// imports or references; run it before each deploy.
 
 // best-effort bulk (install succeeds even if some fail): the three.js modules
 // the import map pulls, plus every sprite/sound the manifests list — this is
@@ -36,19 +52,22 @@ const SHELL = [
 const CDN = [
   'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js',
   'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/controls/OrbitControls.js',
-  // every addon the modules import (engine.js, mixer.js, sprites3d.js) plus the
-  // files those addons pull in themselves — without them an offline launch
-  // dies on the first static import
+  // every addon the modules import (engine.js + core/post.js, mixer.js,
+  // sprites3d.js) plus the files those addons pull in themselves — without them
+  // an offline launch dies on the first static import
   'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/EffectComposer.js',
-  'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/RenderPass.js',
   'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/UnrealBloomPass.js',
   'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/ShaderPass.js',
-  'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/OutputPass.js',
   'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/Pass.js',
   'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/MaskPass.js',
   'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/shaders/CopyShader.js',
   'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/shaders/LuminosityHighPassShader.js',
-  'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/shaders/OutputShader.js',
+  'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/shaders/FXAAShader.js',   // MED antialiasing
+  // ULTRA's ambient occlusion, loaded with import() on first use
+  'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/GTAOPass.js',
+  'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/shaders/GTAOShader.js',
+  'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/shaders/PoissonDenoiseShader.js',
+  'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/math/SimplexNoise.js',
   'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/environments/RoomEnvironment.js',
   'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/objects/Reflector.js',
   'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/SVGLoader.js',
