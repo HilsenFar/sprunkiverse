@@ -447,10 +447,24 @@ for (const card of cards) {
   card.addEventListener('blur', () => menuStage.preview(null));
 }
 
+// Right after a reload no mode is built yet, but the saves say which rounds
+// are waiting. Each test reads only what that mode's serialize() writes.
+const SAVED_ROUND = {
+  world: (o) => o.fame > 0 || o.day > 0,
+  god: (o) => Array.isArray(o.villagers) && o.villagers.length > 0 && !o.won,
+  wars: (o) => !!o.match,
+};
+
 function refreshCards() {
   for (const card of cards) {
-    const m = modes[card.dataset.mode];
-    card.classList.toggle('in-progress', !!m && (m.inProgress ?? KEEPS_ROUND.has(card.dataset.mode)));
+    const key = card.dataset.mode;
+    const m = modes[key];
+    let on = !!m && (m.inProgress ?? KEEPS_ROUND.has(key));
+    if (!m && SAVED_ROUND[key]) {
+      const o = store.get(`mode:${key}`);
+      on = !!o && typeof o === 'object' && !!SAVED_ROUND[key](o);
+    }
+    card.classList.toggle('in-progress', on);
   }
 }
 
@@ -588,6 +602,8 @@ $('pause-restart').onclick = restartMode;
 $('pause-settings').onclick = () => {
   const open = !$('pause-options').classList.toggle('hidden');
   $('pause-settings').setAttribute('aria-expanded', String(open));
+  // on a landscape phone the options open below the fold of the card
+  if (open) $('pause-options').scrollIntoView({ block: 'nearest' });
 };
 $('pause-quit').onclick = showMenu;
 // a tap on the dimmed backdrop (outside the card) resumes
@@ -600,13 +616,20 @@ $('pause-panel').onclick = (e) => { if (e.target === e.currentTarget) resumeGame
 // menu is the browser's own back again.
 let backArmed = false;
 let backSuppress = false;   // the popstate our own history.back() causes
+// A mode entered before our own history.back() has landed (MENU and a card in
+// the same task, as automation does) must not push yet: the pending back would
+// then pop the new entry or, landing later, skip one entry too far and leave
+// the app on the next quit. The entry is pushed once that popstate arrives.
+let armPending = false;
 
 function armBack() {
   if (backArmed) return;
+  if (backSuppress) { armPending = true; return; }
   try { history.pushState({ sprunki: currentName }, ''); backArmed = true; } catch { /* sandboxed: no trap */ }
 }
 
 function disarmBack() {
+  armPending = false;
   if (!backArmed) return;
   backArmed = false;
   backSuppress = true;
@@ -614,7 +637,11 @@ function disarmBack() {
 }
 
 addEventListener('popstate', () => {
-  if (backSuppress) { backSuppress = false; return; }
+  if (backSuppress) {
+    backSuppress = false;
+    if (armPending) { armPending = false; if (currentMode) armBack(); }
+    return;
+  }
   if (!backArmed || !currentMode) return;
   backArmed = false;
   if (paused) { showMenu(); return; }

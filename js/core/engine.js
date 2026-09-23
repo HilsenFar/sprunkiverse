@@ -459,6 +459,9 @@ export class Engine {
     // place so every scene.environment reference stays valid
     for (const e of this._envs.values()) this._renderEnv(e.makeScene, e.sigma, e.target);
     this._shadowDirty = true;
+    // an AO pass still loading when the context went was dropped (_enableAO
+    // bails out while lost): ULTRA gets it back now, not on the next tier change
+    if (this.tier.ao && !this.ao) this._enableAO();
     this.requestRender();
     this.onRestored?.(this.envTex);
   }

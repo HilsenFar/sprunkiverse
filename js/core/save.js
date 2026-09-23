@@ -91,6 +91,14 @@ export const store = {
 // Mobile browsers kill backgrounded tabs without an unload event: pagehide and
 // the switch to hidden are the last reliable moments to write.
 if (typeof document !== 'undefined') {
+  // Another tab of the game wrote a key: forget our copy (unless we hold an
+  // unwritten change of our own), so the next read sees theirs instead of
+  // handing out, and later re-saving, a stale one.
+  addEventListener('storage', (e) => {
+    if (e.storageArea !== disk || !e.key?.startsWith(PREFIX)) return;
+    const key = e.key.slice(PREFIX.length);
+    if (!dirty.has(key)) mem.delete(key);
+  });
   addEventListener('pagehide', flush);
   document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
 }
