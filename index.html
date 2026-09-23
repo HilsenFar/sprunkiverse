@@ -173,13 +173,25 @@
         <div id="mt-progress"></div>
       </div>
       <div id="world-status">
-        <!-- #day-clock and #fame are rewritten with textContent by world.js, so
+        <!-- #day-clock, #cards-chip and #fame are rewritten by world.js, so
              their glyph is part of that string and cannot become an <svg> here. -->
         <span id="day-clock">☀ 09:00</span>
+        <span id="cards-chip" class="hidden" title="Sound Cards found">♪ 0/20</span>
         <span id="fame">★ 0</span>
+        <button id="btn-journal" type="button" title="Journal (J)" aria-label="Journal"><svg class="gi" aria-hidden="true"><use href="icons.svg#gi-menu"></use></svg></button>
       </div>
     </div>
     <div id="interact-prompt" class="hidden">Press <b>E</b> to talk</div>
+    <!-- A villager saying one of their lines; world.js places it over their head. -->
+    <div id="world-bubble" class="hidden" aria-hidden="true"></div>
+    <div id="card-pop" class="hidden" role="status" aria-live="polite">
+      <img id="cp-portrait" alt="" />
+      <div>
+        <h4 id="cp-title"></h4>
+        <b id="cp-name"></b>
+        <p id="cp-text"></p>
+      </div>
+    </div>
     <div id="touch-controls" class="hidden">
       <div id="joystick"><div id="joy-knob"></div></div>
       <div id="touch-buttons">
@@ -194,6 +206,7 @@
         <p id="dlg-text"></p>
         <div id="dlg-buttons">
           <button id="dlg-accept" class="hidden" type="button">ACCEPT</button>
+          <button id="dlg-battle" class="hidden" type="button">BATTLE</button>
           <button id="dlg-close" type="button">CLOSE</button>
         </div>
       </div>
@@ -202,8 +215,12 @@
       <div id="battle-head">
         <span id="battle-title">BEAT BATTLE</span>
         <span id="battle-score">0</span>
+        <button id="battle-quit" type="button" title="Give up" aria-label="Give up"><svg class="gi" aria-hidden="true"><use href="icons.svg#gi-close"></use></svg></button>
       </div>
       <div id="battle-msg">GET READY…</div>
+      <!-- Accuracy so far; the notch is the score this tier needs to win. -->
+      <div id="battle-meter" aria-hidden="true"><div id="battle-bar-fill"></div><i id="battle-bar-mark"></i></div>
+      <div id="battle-combo" aria-live="off"></div>
       <div id="battle-pads">
         <div class="pad" data-lane="0" tabindex="0" role="button" aria-label="Pad 1"><span>1</span></div>
         <div class="pad" data-lane="1" tabindex="0" role="button" aria-label="Pad 2"><span>2</span></div>
@@ -211,13 +228,25 @@
         <div class="pad" data-lane="3" tabindex="0" role="button" aria-label="Pad 4"><span>4</span></div>
       </div>
     </div>
+    <div id="journal" class="hidden" role="dialog" aria-labelledby="journal-title">
+      <div class="jr-head"><h2 id="journal-title">JOURNAL</h2><span id="jr-sub"></span></div>
+      <div id="jr-body"></div>
+      <div class="jr-foot">
+        <button id="jr-reset" type="button">RESET ISLAND</button>
+        <button id="jr-close" type="button">CLOSE</button>
+      </div>
+    </div>
+    <!-- #show-panel (the evening show's four slots) is built by js/modes/world/concert.js. -->
   </div>
 
   <!-- ===== GOD HUD ===== -->
   <div id="hud-god" class="mode-hud hidden">
     <div id="god-stats">
-      <!-- #gs-age is rewritten by god.js (roman numeral + age name); the rest
-           only have their <b> replaced, so the label icon is safe here. -->
+      <!-- #gs-age is rebuilt by js/modes/god/hud.js (age name + the song's
+           faces); the rest only have their <b> replaced, so the label icon is
+           safe here. hud.js appends the next-age chip, the fear-love meter and
+           the event banner to this box, and the tool flyout, research sheet
+           and victory card to #hud-god. -->
       <span id="gs-age" title="Current age">Ⅰ STONE GROOVE</span>
       <span title="Population"><svg class="gi" aria-hidden="true"><use href="icons.svg#gi-dot"></use></svg><b id="gs-pop">0</b></span>
       <span title="Food"><svg class="gi" aria-hidden="true"><use href="icons.svg#gi-hex"></use></svg><b id="gs-food">0</b></span>
@@ -235,17 +264,41 @@
 
   <!-- ===== WARS HUD ===== -->
   <div id="hud-wars" class="mode-hud hidden">
+    <div id="wars-dmg" aria-hidden="true"></div>
     <div id="wars-stats">
       <span title="Beats — your currency"><svg class="gi" aria-hidden="true"><use href="icons.svg#gi-music"></use></svg><b id="ws-beats">0</b></span>
       <span title="Your army / cap"><svg class="gi" aria-hidden="true"><use href="icons.svg#gi-dot"></use></svg><b id="ws-pop">0</b></span>
       <span title="Selected units"><svg class="gi" aria-hidden="true"><use href="icons.svg#gi-fit"></use></svg><b id="ws-sel">—</b></span>
       <span class="enemy" title="THE STATIC army"><svg class="gi" aria-hidden="true"><use href="icons.svg#gi-warning"></use></svg><b id="ws-enemy">0</b></span>
+      <span id="ws-diff-chip" title="Difficulty"><svg class="gi" aria-hidden="true"><use href="icons.svg#gi-sliders"></use></svg><b id="ws-diff">NORMAL</b></span>
+      <span id="ws-hype-chip" class="enemy hidden" title="THE STATIC's damage boost: it climbs over the match, capped by the difficulty"><svg class="gi" aria-hidden="true"><use href="icons.svg#gi-bolt"></use></svg><b id="ws-hype">HYPE ×1.00</b></span>
+      <span id="ws-rule-chip" class="hidden" title="Objective"><svg class="gi" aria-hidden="true"><use href="icons.svg#gi-target"></use></svg><b id="ws-rule"></b></span>
     </div>
-    <div id="wars-toolbar"></div>
+    <canvas id="wars-minimap" width="176" height="176" role="img" aria-label="Battlefield map. Click or tap it to move the camera; right-click sends the selection there."></canvas>
+    <div id="wars-dock">
+      <div id="wars-techs" class="hidden" role="group" aria-label="Upgrades"></div>
+      <div id="wars-chips" role="group" aria-label="Selection"></div>
+      <div id="wars-toolbar"></div>
+    </div>
+    <div id="wars-setup" class="hidden" role="dialog" aria-labelledby="wsu-title">
+      <h2 id="wsu-title">SPRUNKI WARS</h2>
+      <p class="wsu-label" id="wsu-scen-label">MODE</p>
+      <div id="wsu-scen" class="wsu-row" role="group" aria-labelledby="wsu-scen-label"></div>
+      <p class="wsu-label" id="wsu-diff-label">DIFFICULTY</p>
+      <div id="wsu-diff" class="wsu-row" role="group" aria-labelledby="wsu-diff-label"></div>
+      <p id="wsu-blurb"></p>
+      <p id="wsu-best"></p>
+      <button id="wsu-start" type="button">START</button>
+    </div>
     <div id="wars-result" class="hidden">
       <h2 id="wr-title">VICTORY</h2>
       <p id="wr-sub"></p>
-      <button id="wars-restart" type="button">NEW SKIRMISH</button>
+      <div id="wr-table"></div>
+      <p id="wr-best"></p>
+      <div class="wr-buttons">
+        <button id="wars-restart" type="button">PLAY AGAIN</button>
+        <button id="wars-setup-open" type="button">CHANGE SETUP</button>
+      </div>
     </div>
   </div>
 

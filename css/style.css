@@ -812,6 +812,9 @@ html, body {
   margin-bottom: 6px;
 }
 #mission-tracker p { font-size: var(--gt-t-sm); color: var(--gt-ink-2); line-height: var(--gt-lh-body); }
+/* A beat battle owns the screen: on a landscape phone the mission card would
+   sit over the battle panel's corner (world.js sets .battling). */
+#hud-world.battling #mission-tracker { display: none; }
 #mt-progress {
   margin-top: var(--gt-s-2);
   font-family: var(--gt-font-ui);
@@ -958,6 +961,335 @@ html, body {
 }
 #dlg-buttons #dlg-accept:hover { color: var(--gt-ink-on-lit); filter: brightness(1.12); }
 
+/* ---- status row extras (world) ---- */
+/* The fame chip carries the player's title after the count (world.js). */
+#fame .fame-title {
+  font-weight: 600;
+  color: var(--gt-ink-3);
+  white-space: nowrap;
+}
+#cards-chip { color: var(--gt-cyan-ink); }
+/* A chip-shaped button, so it reads as part of the status row. */
+#btn-journal {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 34px; height: 32px;
+  padding: 0;
+  color: var(--gt-ink-2);
+  background: var(--gt-hud);
+  border: 1px solid var(--gt-edge-bezel);
+  border-radius: var(--gt-r-pill);
+  box-shadow: var(--gt-e-1);
+  cursor: pointer;
+  pointer-events: auto;
+  transition: color var(--gt-d-2) var(--gt-ease-soft),
+              border-color var(--gt-d-2) var(--gt-ease-soft);
+}
+#btn-journal .gi { width: 1.15em; height: 1.15em; vertical-align: 0; }
+#btn-journal:hover { color: var(--gt-ink-1); border-color: var(--gt-sig); }
+
+/* Phones: the chips get a row of their own above the mission card, and the
+   title after the fame count goes (the number is what matters at a glance). */
+@media (max-width: 620px) {
+  #world-top {
+    top: 54px; left: 10px; right: 10px;
+    flex-direction: column; align-items: stretch;
+    gap: var(--gt-s-2);
+  }
+  #world-status { order: -1; margin-left: 0; justify-content: flex-end; flex-wrap: wrap; }
+  #fame .fame-title { display: none; }
+  #mission-tracker { max-width: 250px; padding: var(--gt-s-2) var(--gt-s-3); }
+  #mission-tracker p { font-size: var(--gt-t-xs); }
+}
+
+/* ---- speech bubble: a villager's line over their head ---- */
+/* Fixed, not absolute: world.js places it in viewport pixels (projected from
+   the villager's head), and #hud itself is inset by the safe area. A lit
+   plate with dark ink, the one light surface in the HUD, so it reads as the
+   character talking rather than the game. */
+#world-bubble {
+  position: fixed; left: 0; top: 0;
+  transform: translate(-50%, calc(-100% - 8px));
+  max-width: min(260px, 70vw);
+  padding: 7px 12px;
+  border-radius: var(--gt-r-3);
+  background: var(--gt-ink-1);
+  color: var(--gt-ink-on-lit);
+  font-family: var(--gt-font-body);
+  font-size: var(--gt-t-sm);
+  font-weight: 600;
+  line-height: var(--gt-lh-head);
+  text-align: center;
+  box-shadow: var(--gt-e-2);
+  pointer-events: none;
+}
+#world-bubble::after {
+  content: "";
+  position: absolute;
+  left: 50%; bottom: -6px;
+  margin-left: -6px;
+  border: 6px solid transparent;
+  border-bottom: 0;
+  border-top-color: var(--gt-ink-1);
+}
+
+/* ---- Sound Card pickup ---- */
+#card-pop {
+  position: absolute;
+  left: 50%; bottom: calc(22% + 52px);
+  transform: translateX(-50%);
+  width: min(380px, 92vw);
+  display: flex; align-items: center; gap: var(--gt-s-3);
+  padding: var(--gt-s-3) var(--gt-s-4);
+  background: var(--gt-hud);
+  border: 1px solid var(--gt-edge-bezel);
+  border-left: 3px solid var(--gt-cyan);
+  border-radius: var(--gt-r-3);
+  box-shadow: var(--gt-e-3);
+  pointer-events: none;
+  animation: card-pop-in 320ms var(--gt-ease-snap) both;
+}
+#cp-portrait {
+  width: 56px; height: 56px;
+  flex: 0 0 auto;
+  object-fit: contain;
+  border-radius: var(--gt-r-2);
+  border: 1px solid var(--gt-edge-hair);
+  background: var(--gt-sub-1);
+}
+#cp-title {
+  font-family: var(--gt-font-ui);
+  font-size: var(--gt-t-xs); font-weight: 700;
+  letter-spacing: var(--gt-track-label);
+  color: var(--gt-cyan-ink);
+}
+#cp-name {
+  display: block;
+  font-family: var(--gt-font-ui);
+  font-size: var(--gt-t-sm);
+  letter-spacing: var(--gt-track-label);
+  color: var(--gt-ink-1);
+}
+#cp-text { font-size: var(--gt-t-sm); line-height: var(--gt-lh-body); color: var(--gt-ink-2); }
+@keyframes card-pop-in {
+  0%   { opacity: 0; transform: translateX(-50%) translateY(10px); }
+  100% { opacity: 1; transform: translateX(-50%); }
+}
+/* A landscape phone: over the prompt it sat on JASON himself; down at the
+   bottom edge, between the joystick and the buttons, it covers nobody. */
+@media (max-height: 480px) {
+  #card-pop { bottom: 10px; width: min(380px, 58vw); padding: var(--gt-s-2) var(--gt-s-3); }
+  #cp-portrait { width: 44px; height: 44px; }
+}
+
+/* ---- dialogue: the challenge button beside ACCEPT ---- */
+#dlg-buttons #dlg-battle { color: var(--gt-sig-2-ink); border-color: var(--gt-gold-dk); }
+/* a title means the rival wants more fame first (world.js sets it) */
+#dlg-buttons #dlg-battle[title] { opacity: 0.72; }
+
+/* ---- journal (J) ---- */
+#journal {
+  position: absolute;
+  left: 50%; top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(520px, 92vw);
+  max-height: calc(100% - 2 * var(--gt-s-3));
+  display: flex; flex-direction: column;
+  padding: var(--gt-s-5);
+  background: var(--gt-hud);
+  border: 1px solid var(--gt-edge-bezel);
+  border-radius: var(--gt-r-4);
+  box-shadow: var(--gt-e-4);
+  pointer-events: auto;
+  z-index: 30;
+}
+.jr-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--gt-s-3); }
+#journal h2 {
+  font-family: var(--gt-font-ui);
+  font-size: var(--gt-t-md); font-weight: 700;
+  letter-spacing: var(--gt-track-tag);
+  color: var(--gt-ink-1);
+}
+#jr-sub {
+  font-family: var(--gt-font-ui);
+  font-weight: 700;
+  color: var(--gt-sig-2-ink);
+  font-variant-numeric: tabular-nums;
+}
+#jr-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+#jr-body h3 {
+  margin: var(--gt-s-4) 0 var(--gt-s-2);
+  font-family: var(--gt-font-ui);
+  font-size: var(--gt-t-xs); font-weight: 700;
+  letter-spacing: var(--gt-track-label);
+  color: var(--gt-ink-3);
+}
+#jr-body h3 small { margin-left: 6px; font-weight: 600; color: var(--gt-ink-4); }
+.jr-list { list-style: none; display: grid; gap: var(--gt-s-1); }
+.jr-list li {
+  display: flex; flex-direction: column; gap: 2px;
+  padding: 8px 10px;
+  background: var(--gt-pl-1);
+  border: 1px solid var(--gt-edge-hair);
+  border-radius: var(--gt-r-2);
+}
+.jr-list li b {
+  font-family: var(--gt-font-ui);
+  font-size: var(--gt-t-sm);
+  letter-spacing: var(--gt-track-label);
+  color: var(--gt-ink-1);
+}
+.jr-list li span { font-size: var(--gt-t-sm); color: var(--gt-ink-2); }
+.jr-list li.jr-active { cursor: pointer; }
+.jr-list li.jr-active:hover { border-color: var(--gt-sig); }
+.jr-list li.tracked { border-left: 3px solid var(--gt-sig-2); }
+.jr-note, .jr-done, .jr-stats { font-size: var(--gt-t-sm); line-height: var(--gt-lh-body); color: var(--gt-ink-2); }
+.jr-note { margin-top: var(--gt-s-3); color: var(--gt-ink-3); font-style: italic; }
+.jr-foot { display: flex; gap: var(--gt-s-2); margin-top: var(--gt-s-4); }
+.jr-foot button {
+  flex: 1;
+  padding: 10px 14px;
+  font-family: var(--gt-font-ui);
+  font-size: var(--gt-t-xs); font-weight: 600;
+  letter-spacing: var(--gt-track-btn);
+  text-transform: uppercase;
+  color: var(--gt-ink-2);
+  background: linear-gradient(180deg, var(--gt-pl-2), var(--gt-pl-1));
+  border: 1px solid var(--gt-edge-bezel);
+  border-radius: var(--gt-r-2);
+  box-shadow: var(--gt-e-1);
+  cursor: pointer;
+}
+.jr-foot button:hover { color: var(--gt-ink-1); border-color: var(--gt-sig); }
+/* the destructive one says so in its ink; the confirm step is in world.js */
+.jr-foot #jr-reset { color: var(--gt-red-ink); }
+.jr-foot #jr-reset:hover { border-color: var(--gt-red); }
+.jr-foot #jr-close {
+  color: var(--gt-ink-on-lit);
+  background: var(--gt-sig);
+  border-color: var(--gt-sig-dk);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.3),
+    var(--gt-bloom-sm);
+}
+.jr-foot #jr-close:hover { filter: brightness(1.12); }
+
+/* ---- the evening show's slots (built by js/modes/world/concert.js) ---- */
+#show-panel {
+  position: absolute;
+  left: 50%; bottom: 24px;
+  transform: translateX(-50%);
+  width: min(560px, 94vw);
+  padding: var(--gt-s-3) var(--gt-s-4) var(--gt-s-4);
+  background: var(--gt-hud);
+  border: 1px solid var(--gt-edge-bezel);
+  border-top: 3px solid var(--gt-sig);
+  border-radius: var(--gt-r-4);
+  box-shadow: var(--gt-e-3);
+  pointer-events: auto;
+}
+.sp-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--gt-s-2); margin-bottom: var(--gt-s-2); }
+.sp-title {
+  font-family: var(--gt-font-ui);
+  font-size: var(--gt-t-xs); font-weight: 700;
+  letter-spacing: var(--gt-track-tag);
+  color: var(--gt-sig-ink);
+}
+.sp-status {
+  font-family: var(--gt-font-ui);
+  font-size: var(--gt-t-xs);
+  letter-spacing: var(--gt-track-label);
+  color: var(--gt-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.sp-slots { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--gt-s-2); }
+.sp-slot {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  min-width: 0;
+  padding: 6px 4px 8px;
+  font-family: var(--gt-font-ui);
+  color: var(--gt-ink-2);
+  background: var(--gt-pl-1);
+  border: 1px solid var(--gt-edge-bezel);
+  border-radius: var(--gt-r-3);
+  cursor: pointer;
+  transition: border-color var(--gt-d-2) var(--gt-ease-soft);
+}
+.sp-slot img { width: 52px; height: 52px; object-fit: contain; }
+.sp-slot b {
+  max-width: 100%;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: var(--gt-t-xs);
+  letter-spacing: var(--gt-track-label);
+  color: var(--gt-ink-1);
+}
+.sp-slot small { font-size: 10px; letter-spacing: var(--gt-track-label); color: var(--gt-ink-3); }
+.sp-slot:hover { border-color: var(--gt-sig); }
+.sp-slot.sel { border-color: var(--gt-sig-2); box-shadow: 0 0 0 1px var(--gt-sig-2), var(--gt-bloom-sm); }
+.sp-slot:disabled { opacity: 0.6; cursor: default; }
+.sp-picker {
+  display: flex; flex-wrap: wrap; gap: var(--gt-s-1);
+  max-height: 124px; overflow-y: auto;
+  margin-top: var(--gt-s-2); padding-top: var(--gt-s-2);
+  border-top: 1px solid var(--gt-edge-hair);
+}
+.sp-pick {
+  width: 48px; height: 48px;
+  padding: 2px;
+  background: var(--gt-pl-1);
+  border: 1px solid var(--gt-edge-bezel);
+  border-radius: var(--gt-r-2);
+  cursor: pointer;
+}
+.sp-pick img { width: 100%; height: 100%; object-fit: contain; }
+.sp-pick.on { border-color: var(--gt-sig); }
+.sp-pick:hover { border-color: var(--gt-sig-2); }
+.sp-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--gt-s-2); margin-top: var(--gt-s-3); }
+.sp-hint { font-size: var(--gt-t-xs); color: var(--gt-ink-3); }
+.sp-leave {
+  flex: 0 0 auto;
+  padding: 8px 14px;
+  font-family: var(--gt-font-ui);
+  font-size: var(--gt-t-xs); font-weight: 600;
+  letter-spacing: var(--gt-track-btn);
+  color: var(--gt-ink-2);
+  background: linear-gradient(180deg, var(--gt-pl-2), var(--gt-pl-1));
+  border: 1px solid var(--gt-edge-bezel);
+  border-radius: var(--gt-r-2);
+  cursor: pointer;
+}
+.sp-leave:hover { color: var(--gt-ink-1); border-color: var(--gt-sig); }
+/* A landscape phone (390 px tall): the full panel hid the very performers it
+   manages and ran into the joystick, so it shrinks to a strip between the
+   thumbs and keeps the stage in view above it. */
+@media (max-height: 480px) {
+  #show-panel { bottom: 10px; width: min(460px, 58vw); padding: 6px 10px 8px; }
+  .sp-head { margin-bottom: 4px; }
+  .sp-slot { padding: 3px 2px 4px; }
+  .sp-slot img { width: 30px; height: 30px; }
+  .sp-slot small, .sp-hint { display: none; }
+  .sp-foot { justify-content: flex-end; margin-top: 6px; }
+  .sp-picker { max-height: 92px; }
+}
+
+/* Focus for the controls above. Equal or higher specificity than their own
+   rules and later in the file, so the ring wins over their elevation. */
+#btn-journal:focus-visible,
+.jr-foot button:focus-visible,
+.jr-list li:focus-visible,
+#show-panel button:focus-visible {
+  outline: none;
+  box-shadow: var(--gt-focus-ring);
+}
+@media (pointer: coarse) {
+  #btn-journal { width: 44px; height: 44px; }
+  .jr-foot button, .sp-leave { min-height: 44px; }
+  .sp-pick { width: 52px; height: 52px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #card-pop { animation: none; }
+}
+
 /* ================= BATTLE ================= */
 
 #battle {
@@ -973,7 +1305,7 @@ html, body {
   text-align: center;
   box-shadow: var(--gt-e-3);
 }
-#battle-head { display: flex; justify-content: space-between; margin-bottom: var(--gt-s-2); }
+#battle-head { display: flex; align-items: center; gap: var(--gt-s-2); margin-bottom: var(--gt-s-2); }
 #battle-title {
   font-family: var(--gt-font-ui);
   font-size: var(--gt-t-xs); font-weight: 700;
@@ -1032,6 +1364,67 @@ html, body {
   100% { opacity: 0; top: -46px; }
 }
 
+/* Pressed on the way DOWN (pointerdown), so no double-tap zoom and no grey
+   flash may get in the way of a fast tap. */
+.pad { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+/* The opponent's call: the pad lights gold as its note sounds. */
+.pad.call {
+  background: var(--gt-sig-2);
+  border-color: var(--gt-gold-dk);
+  box-shadow: var(--gt-e-1), 0 0 22px -4px var(--gt-sig-2);
+}
+.pad.call span { color: var(--gt-ink-on-lit); }
+#battle-msg.count { font-size: var(--gt-t-lg); font-weight: 700; color: var(--gt-sig-2-ink); }
+#battle-score { margin-left: auto; }
+#battle-quit {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 30px; height: 30px;
+  padding: 0;
+  color: var(--gt-ink-3);
+  background: transparent;
+  border: 1px solid var(--gt-edge-bezel);
+  border-radius: var(--gt-r-pill);
+  cursor: pointer;
+}
+#battle-quit .gi { width: 1em; height: 1em; vertical-align: 0; }
+#battle-quit:hover { color: var(--gt-ink-1); border-color: var(--gt-red); }
+#battle-quit:focus-visible { outline: none; box-shadow: var(--gt-focus-ring); }
+/* accuracy so far; the notch is what this tier needs to win */
+#battle-meter {
+  position: relative;
+  max-width: 340px; height: 6px;
+  margin: 0 auto var(--gt-s-2);
+  background: var(--gt-pl-1);
+  border: 1px solid var(--gt-edge-hair);
+  border-radius: var(--gt-r-pill);
+}
+#battle-bar-fill {
+  width: 0; height: 100%;
+  border-radius: inherit;
+  background: var(--gt-sig);
+  transition: width 120ms linear;
+}
+#battle-bar-fill.winning { background: var(--gt-green); }
+#battle-bar-mark {
+  position: absolute;
+  top: -4px; bottom: -4px;
+  width: 2px; margin-left: -1px;
+  background: var(--gt-sig-2);
+  border-radius: 1px;
+}
+#battle-combo {
+  min-height: 16px;
+  margin-bottom: var(--gt-s-2);
+  font-family: var(--gt-font-ui);
+  font-size: var(--gt-t-xs); font-weight: 700;
+  letter-spacing: var(--gt-track-label);
+  color: var(--gt-sig-2-ink);
+  font-variant-numeric: tabular-nums;
+}
+@media (pointer: coarse) {
+  #battle-quit { width: 44px; height: 44px; }
+}
+
 /* ================= GOD HUD ================= */
 
 /* An absolutely positioned box with left:50% only gets HALF the viewport as its
@@ -1048,8 +1441,13 @@ html, body {
   max-width: calc(100vw - var(--gt-s-4));
   flex-wrap: wrap;
   justify-content: center;
-  pointer-events: auto;   /* swallow clicks so an armed tool can't fire through the stats bar */
+  /* The meter's full-width row stretches this box to max-width, so the box
+     itself lets drags and taps through to the island; only the visible chips,
+     the meter's pieces and the event banner swallow clicks, so an armed tool
+     can't fire through them. */
+  pointer-events: none;
 }
+#god-stats > span, #god-meter > *, #god-stats > #god-event { pointer-events: auto; }
 /* ID + ID, so no !important is needed to beat "#god-stats span". */
 #god-stats #gs-age {
   color: var(--gt-sig-2-ink);
@@ -1125,6 +1523,322 @@ html, body {
 .gt.advance:hover { border-color: var(--gt-sig-2); box-shadow: var(--gt-e-1), 0 0 18px -4px var(--gt-sig-2); }
 .gt-sep { width: 1px; height: 40px; background: var(--gt-edge-hair); margin: 0 var(--gt-s-1); flex: 0 0 auto; }
 
+/* ---- GOD: toolbar buttons carry their NAME as well as the cost ----
+   (the name used to live in a hover title, which touch never shows) */
+#god-toolbar .gt, #god-flyout .gt {
+  flex: 0 0 auto;
+  gap: 1px;
+  padding: 7px 0 5px;
+  font-size: 18px;
+  line-height: 1.1;
+}
+#god-toolbar .gt .gl, #god-flyout .gt .gl {
+  font-size: 9px; letter-spacing: 0.04em; color: var(--gt-ink-2);
+  max-width: 54px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+#god-toolbar .gt .gc, #god-flyout .gt .gc {
+  font-size: 9px; letter-spacing: 0.02em; color: var(--gt-ink-3); white-space: nowrap;
+}
+#god-toolbar .gt.bless .gc, #god-flyout .gt.bless .gc,
+#god-toolbar .gt.wrath .gc, #god-flyout .gt.wrath .gc { color: var(--gt-sig-2-ink); }
+/* locked (the temple stands, the monument waits for a rite): dim, still tappable for the reason */
+#god-toolbar .gt[data-locked], #god-flyout .gt[data-locked] { opacity: 0.45; }
+#god-toolbar .gt.act .gl { color: var(--gt-ink-1); }
+#god-toolbar .gt.advance.ready {
+  border-color: var(--gt-sig-2);
+  animation: god-ready 1.2s var(--gt-ease-soft) infinite alternate;
+}
+#god-toolbar .gt.advance.ready .gc { color: var(--gt-sig-2-ink); }
+@keyframes god-ready {
+  from { box-shadow: var(--gt-e-1), 0 0 6px -2px var(--gt-sig-2); }
+  to   { box-shadow: var(--gt-e-1), 0 0 22px 0 var(--gt-sig-2); }
+}
+
+/* Narrow screens: one row of group buttons (god.js builds it), and the open
+   group's tools in a row just above it. */
+#god-toolbar.narrow { gap: 3px; padding: var(--gt-s-1) var(--gt-s-2); overflow: visible; }
+#god-toolbar.narrow .gt { width: 46px; }
+#god-toolbar.narrow .gt-sep { height: 34px; margin: 0 1px; }
+/* 360px Android phones, Ages II-III: 8 controls at 46px overran 96vw and the
+   AGE button hung 2px off the screen edge. */
+@media (max-width: 370px) {
+  #god-toolbar.narrow { padding-inline: 4px; }
+  #god-toolbar.narrow .gt { width: 41px; }
+  #god-toolbar.narrow .gt .gl { max-width: 39px; }
+}
+#god-toolbar .gt.grp .gc { font-size: 8px; color: var(--gt-ink-4); transition: transform var(--gt-d-2) var(--gt-ease-soft); }
+#god-toolbar .gt.grp.open { border-color: var(--gt-sig); background: linear-gradient(180deg, var(--gt-pl-3), var(--gt-pl-2)); }
+#god-toolbar .gt.grp.open .gc { transform: rotate(180deg); }
+#god-flyout {
+  position: absolute;
+  left: 50%; bottom: 88px;
+  transform: translateX(-50%);
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 4px;
+  width: max-content;
+  max-width: calc(100vw - var(--gt-s-4));
+  padding: var(--gt-s-2);
+  background: var(--gt-hud);
+  border: 1px solid var(--gt-edge-bezel);
+  border-radius: var(--gt-r-4);
+  box-shadow: var(--gt-e-3);
+  pointer-events: auto;
+  z-index: 2;
+}
+#god-flyout .gt { width: 54px; }
+
+/* ---- GOD: stat chips ---- */
+#god-stats #gs-age .ga-t { font-style: normal; }
+#god-stats .gs-song { display: inline-flex; gap: 2px; font-style: normal; }
+#god-stats .gs-song:empty { display: none; }
+#god-stats .gs-song img {
+  width: 20px; height: 20px; border-radius: 50%;
+  object-fit: cover; background: var(--gt-pl-2);
+  border: 1px solid var(--gt-edge-bezel);
+}
+/* the pop chip at its cap, the faith chip at its bank limit: the numbers
+   stop moving for a reason, and the border says which */
+#god-stats span.full { border-color: var(--gt-amber-dk); }
+#god-stats span.full b { color: var(--gt-amber-ink); }
+#god-stats span.capped { border-color: var(--gt-gold-dk); }
+/* the next-age checklist: met items turn green (and carry no strike-through,
+   so colour is not the only channel: the count reads n/n) */
+#god-stats #gs-next { gap: 7px; }
+#god-stats #gs-next .gn-l { color: var(--gt-sig-2-ink); font-size: var(--gt-t-xs); }
+#god-stats #gs-next em { font-style: normal; color: var(--gt-ink-3); font-variant-numeric: tabular-nums; }
+#god-stats #gs-next em.ok { color: var(--gt-green-ink); }
+#god-stats #gs-next.ready { border-color: var(--gt-green-dk); }
+
+/* fear ◀ ▶ love: magenta fills left from the middle, green fills right, and
+   the white tick is the balance */
+#god-meter {
+  flex: 0 0 100%;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  font-family: var(--gt-font-ui);
+  font-size: 10px; font-weight: 700; letter-spacing: var(--gt-track-label);
+}
+#god-meter i { font-style: normal; }
+#god-meter .gm-l { color: var(--gt-magenta-ink); }
+#god-meter .gm-r { color: var(--gt-green-ink); }
+#god-meter .gm-bar {
+  position: relative; width: 180px; height: 8px;
+  background: var(--gt-hud);
+  border: 1px solid var(--gt-edge-bezel);
+  border-radius: var(--gt-r-pill);
+  overflow: hidden;
+}
+#god-meter .gm-fear, #god-meter .gm-love { position: absolute; top: 0; bottom: 0; }
+#god-meter .gm-fear { right: 50%; width: calc(var(--fear, 0) * 50%); background: var(--gt-magenta); }
+#god-meter .gm-love { left: 50%; width: calc(var(--love, 0) * 50%); background: var(--gt-green); }
+#god-meter .gm-mark {
+  position: absolute; top: -1px; bottom: -1px; width: 2px;
+  left: calc(var(--net, 0.5) * 100% - 1px);
+  background: #fff;
+}
+
+/* the running island event: icon, name, what to do, and the time left */
+#god-event {
+  position: relative;
+  flex: 0 0 auto;
+  display: flex; align-items: center; gap: var(--gt-s-2);
+  max-width: min(460px, calc(100vw - var(--gt-s-4)));
+  margin: 0 auto;
+  padding: 7px 14px 9px;
+  background: var(--gt-hud);
+  border: 1px solid var(--gt-amber-dk);
+  border-radius: var(--gt-r-3);
+  box-shadow: var(--gt-e-2);
+  overflow: hidden;
+}
+#god-event .ge-icon { font-size: 20px; line-height: 1; }
+#god-event .ge-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+#god-event strong {
+  font-family: var(--gt-font-ui); font-size: var(--gt-t-xs); font-weight: 700;
+  letter-spacing: var(--gt-track-label); color: var(--gt-amber-ink);
+}
+#god-event small { font-size: 11px; line-height: 1.3; color: var(--gt-ink-2); }
+#god-event .ge-bar {
+  position: absolute; left: 0; bottom: 0; height: 3px;
+  width: calc(var(--p, 1) * 100%);
+  background: var(--gt-amber);
+}
+/* Phones: the six chips took three rows plus the checklist and the meter,
+   hiding the far half of the island. Tighter chips fold into two rows.
+   These come AFTER the base #god-meter / #god-event rules: same specificity,
+   so source order decides. A landscape phone (short, not narrow) gets the
+   same compaction, and its meter joins the chip row instead of taking its
+   own, so the stats leave the middle of a 390px-tall screen to the island. */
+@media (max-width: 620px), (max-height: 480px) {
+  #god-stats { gap: 4px; }
+  #god-stats span { padding: 5px 9px; gap: 4px; }
+  #god-stats #gs-next { gap: 5px; }
+  #god-meter { gap: 6px; font-size: 9px; }
+  #god-meter .gm-bar { width: 140px; }
+}
+@media (max-height: 480px) {
+  #god-meter { flex: 0 0 auto; }
+  #god-meter .gm-bar { width: 96px; }
+  #god-event { margin: 0; padding: 5px 12px 7px; }   /* no auto margin: it would push the meter to the far edge */
+  #god-event small { font-size: 10px; }
+}
+
+/* ---- GOD: the Groove Temple's research sheet ----
+   A centred card on desktop, a bottom sheet on phones. */
+#god-research {
+  position: absolute;
+  left: 50%; top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(720px, 94vw);
+  max-height: calc(100% - 2 * var(--gt-s-4));
+  overflow-y: auto;
+  padding: var(--gt-s-5);
+  background: var(--gt-hud);
+  border: 1px solid var(--gt-edge-bezel);
+  border-radius: var(--gt-r-4);
+  box-shadow: var(--gt-e-4);
+  pointer-events: auto;
+  z-index: 34;
+}
+#god-research .gr-head { display: flex; align-items: center; justify-content: space-between; gap: var(--gt-s-3); }
+#god-research h2 {
+  font-family: var(--gt-font-ui); font-size: var(--gt-t-md); font-weight: 700;
+  letter-spacing: var(--gt-track-tag); color: var(--gt-ink-1);
+}
+#god-research .gr-close {
+  min-width: 36px; min-height: 36px;
+  background: linear-gradient(180deg, var(--gt-pl-2), var(--gt-pl-1));
+  color: var(--gt-ink-2);
+  border: 1px solid var(--gt-edge-bezel); border-radius: var(--gt-r-2);
+  cursor: pointer;
+}
+#god-research .gr-close:hover { color: var(--gt-ink-1); border-color: var(--gt-sig); }
+#god-research .gr-sub { margin: var(--gt-s-2) 0 var(--gt-s-1); font-size: var(--gt-t-xs); line-height: var(--gt-lh-body); color: var(--gt-ink-3); }
+#god-research .gr-sub b { color: var(--gt-ink-1); }
+#god-research .gr-status {
+  min-height: 1.4em; margin-bottom: var(--gt-s-3);
+  font-family: var(--gt-font-ui); font-size: var(--gt-t-xs); font-weight: 600;
+  letter-spacing: var(--gt-track-label); color: var(--gt-sig-2-ink);
+}
+#god-research .gr-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--gt-s-3); }
+#god-research .gr-col { display: flex; flex-direction: column; gap: var(--gt-s-2); min-width: 0; }
+#god-research h3 {
+  font-family: var(--gt-font-ui); font-size: var(--gt-t-xs); font-weight: 700;
+  letter-spacing: var(--gt-track-tag); color: var(--gr-c);
+}
+#god-research .gr-node {
+  position: relative;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 3px;
+  padding: 9px 10px 8px;
+  text-align: left;
+  background: linear-gradient(180deg, var(--gt-pl-2), var(--gt-pl-1));
+  border: 1px solid var(--gt-edge-bezel);
+  border-radius: var(--gt-r-3);
+  color: var(--gt-ink-2);
+  cursor: pointer;
+  overflow: hidden;
+  font-family: var(--gt-font-body);
+}
+/* progress: a fill behind the text, in the branch colour */
+#god-research .gr-node::before {
+  content: ""; position: absolute; left: 0; top: 0; bottom: 0;
+  width: calc(var(--p, 0) * 100%);
+  background: var(--gr-c); opacity: 0.16;
+  pointer-events: none;
+}
+#god-research .gr-node > * { position: relative; }
+#god-research .gr-node b {
+  font-family: var(--gt-font-ui); font-size: var(--gt-t-xs); font-weight: 700;
+  letter-spacing: var(--gt-track-label); color: var(--gt-ink-1);
+}
+#god-research .gr-desc { font-size: 11px; line-height: 1.35; }
+#god-research .gr-meta, #god-research .gr-lock {
+  font-family: var(--gt-font-ui); font-size: 10px; font-weight: 600; letter-spacing: 0.04em; color: var(--gt-ink-3);
+}
+#god-research .gr-lock { color: var(--gt-ink-4); }
+#god-research .gr-node:hover { border-color: var(--gr-c); }
+#god-research .gr-node[data-state="locked"] { opacity: 0.55; cursor: default; }
+#god-research .gr-node[data-state="ready"] .gr-lock { color: var(--gt-ink-1); }
+#god-research .gr-node[data-state="active"] {
+  border-color: var(--gr-c);
+  box-shadow: 0 0 16px -4px var(--gr-c);
+}
+#god-research .gr-node[data-state="active"] .gr-lock,
+#god-research .gr-node[data-state="done"] .gr-lock { color: var(--gr-c); }
+#god-research .gr-node[data-state="done"]::before { opacity: 0.24; }
+#god-research .gr-node:focus-visible, #god-research .gr-close:focus-visible {
+  outline: none; box-shadow: var(--gt-focus-ring);
+}
+@media (max-width: 700px) {
+  #god-research {
+    top: auto; bottom: 0; left: 0; right: 0;
+    transform: none;
+    width: auto;
+    max-height: 62vh;
+    padding: var(--gt-s-4) var(--gt-s-3);
+    border-radius: var(--gt-r-4) var(--gt-r-4) 0 0;
+  }
+  /* three branches side by side do not fit a phone: they scroll sideways,
+     one branch per snap, so every description stays readable */
+  #god-research .gr-grid {
+    grid-template-columns: repeat(3, 78vw);
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding-bottom: var(--gt-s-2);
+  }
+  #god-research .gr-col { scroll-snap-align: start; }
+}
+
+/* ---- GOD: victory summary ---- */
+#god-victory {
+  position: absolute;
+  left: 50%; top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(440px, 92vw);
+  max-height: calc(100% - 2 * var(--gt-s-4));
+  overflow-y: auto;
+  padding: var(--gt-s-6);
+  text-align: center;
+  background: var(--gt-hud);
+  border: 1px solid var(--gt-gold-dk);
+  border-radius: var(--gt-r-4);
+  box-shadow: var(--gt-e-4), 0 0 40px -10px var(--gt-gold);
+  pointer-events: auto;
+  z-index: 33;   /* under the rites sheet (34) and #help-panel (35): ⓘ stays usable over the card */
+}
+#god-victory h2 {
+  font-family: var(--gt-font-ui); font-size: var(--gt-t-xl); font-weight: 700;
+  letter-spacing: var(--gt-track-head); color: var(--gt-gold-ink);
+  margin-bottom: var(--gt-s-2);
+}
+#god-victory .gv-sub { font-size: var(--gt-t-sm); line-height: var(--gt-lh-body); color: var(--gt-ink-2); margin-bottom: var(--gt-s-4); }
+#god-victory .gv-stats {
+  display: grid; grid-template-columns: 1fr auto; gap: 6px var(--gt-s-4);
+  margin: 0 auto var(--gt-s-5); max-width: 300px; text-align: left;
+  font-family: var(--gt-font-ui); font-size: var(--gt-t-sm);
+}
+#god-victory dt { color: var(--gt-ink-3); }
+#god-victory dd { color: var(--gt-ink-1); font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+#god-victory .gv-buttons { display: flex; gap: var(--gt-s-3); justify-content: center; flex-wrap: wrap; }
+#god-victory .gv-buttons button {
+  min-height: 44px; padding: 10px 20px;
+  font-family: var(--gt-font-ui); font-size: var(--gt-t-sm); font-weight: 700;
+  letter-spacing: var(--gt-track-btn);
+  color: var(--gt-ink-1);
+  background: linear-gradient(180deg, var(--gt-pl-2), var(--gt-pl-1));
+  border: 1px solid var(--gt-edge-bezel); border-radius: var(--gt-r-2);
+  cursor: pointer;
+}
+#god-victory .gv-buttons button[data-act="continue"] {
+  color: var(--gt-ink-on-lit); background: var(--gt-gold); border-color: var(--gt-gold-dk);
+}
+#god-victory .gv-buttons button:hover { filter: brightness(1.1); }
+#god-victory .gv-buttons button:focus-visible, #god-flyout .gt:focus-visible {
+  outline: none; box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 4px #07090C;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #god-toolbar .gt.advance.ready { animation: none; box-shadow: var(--gt-e-1), 0 0 14px -2px var(--gt-sig-2); }
+}
+
 /* ================= AQUARIUM ================= */
 
 #aqua-caption {
@@ -1157,6 +1871,29 @@ html, body {
   z-index: 40;
 }
 
+/* Floating damage numbers: a pool of 24 spans that wars.js places each
+   frame. First child of #hud-wars, so every panel paints over it. */
+#wars-dmg {
+  position: absolute; inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+#wars-dmg span {
+  position: absolute; left: 0; top: 0;
+  font: 700 15px/1 var(--gt-font-ui);
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95), 0 0 6px rgba(0, 0, 0, 0.7);
+  white-space: nowrap;
+  will-change: transform, opacity;
+  transform-origin: 50% 100%;
+}
+#wars-dmg span.hurt { color: #ff8a9c; }
+#wars-dmg span.heal { color: #7cffbd; }
+#wars-dmg span.big { font-size: 19px; color: #ffe28a; }
+#wars-dmg span.hurt.big { color: #ff6b82; }
+#hud-wars.is-touch #wars-dmg span { font-size: 13px; }
+#hud-wars.is-touch #wars-dmg span.big { font-size: 16px; }
+
 /* Same shrink-to-fit trap as #god-stats — this row is 297px at 375px so it
    clears today, but it grows with the selection label. */
 #wars-stats {
@@ -1176,24 +1913,251 @@ html, body {
 #wars-stats .enemy { border-color: var(--gt-red-dk); }
 #wars-stats .enemy b { color: var(--gt-red-ink); }
 #wars-stats .enemy .gi { color: var(--gt-red-ink); }
+#wars-stats #ws-diff-chip b { color: var(--gt-ink-2); font-size: var(--gt-t-xs); letter-spacing: var(--gt-track-label); }
+#wars-stats #ws-hype-chip b, #wars-stats #ws-rule-chip b { font-size: var(--gt-t-xs); letter-spacing: var(--gt-track-label); }
+#wars-stats #ws-rule-chip { border-color: var(--gt-gold-dk); }
+#wars-stats #ws-rule-chip b, #wars-stats #ws-rule-chip .gi { color: var(--gt-sig-2-ink); }
+
+/* The dock stacks the UPGRADES row, the selection chips and the toolbar at
+   the bottom centre, so the toolbar's height (one row or two on a phone)
+   never has to be known to place what sits above it. */
+#wars-dock {
+  position: absolute;
+  left: 50%; bottom: 16px;
+  transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center;
+  gap: var(--gt-s-2);
+  width: max-content;
+  max-width: calc(100vw - var(--gt-s-4));
+  pointer-events: none;
+}
+/* ID + ID: inside the dock the toolbar flows instead of taking the shared
+   god/wars rule's own absolute placement. */
+#wars-dock #wars-toolbar {
+  position: static;
+  transform: none;
+  max-width: 100%;
+}
+#wars-techs {
+  display: flex; flex-wrap: wrap; justify-content: center;
+  gap: var(--gt-s-1);
+  padding: var(--gt-s-2) var(--gt-s-3);
+  background: var(--gt-hud);
+  border: 1px solid var(--gt-gold-dk);
+  border-radius: var(--gt-r-4);
+  box-shadow: var(--gt-e-2);
+  pointer-events: auto;
+  max-width: 100%;
+}
+#wars-techs .gt { width: 70px; }
+#wars-techs .gt .cost { color: var(--gt-sig-2-ink); font-size: 9px; letter-spacing: 0.03em; }
+#wars-techs .gt.done { opacity: 0.6; cursor: default; border-color: var(--gt-green-dk); }
+#wars-techs .gt.done .cost { color: var(--gt-green-ink); }
+#wars-techs .gt.done:hover { transform: none; box-shadow: var(--gt-e-1); }
 
 #wars-toolbar .gt { width: 62px; }
 #wars-toolbar .gt .cost { color: var(--gt-cyan-ink); font-size: 9px; letter-spacing: 0.03em; }
-/* Phones: seven 62px buttons do not fit one row (they shrank to 40px), and a
-   scrolling row would hide STUDIO / AMP UP off-screen. Two rows keep every
-   button full size and visible. */
-@media (max-width: 620px) {
-  /* width: max-content, because an absolutely positioned box at left: 50%
-     otherwise shrinks to the half it sits in (195px) once it may wrap */
-  #wars-toolbar { flex-wrap: wrap; justify-content: center; width: max-content; }
-}
 #wars-toolbar .gt:hover { border-color: var(--gt-cyan); box-shadow: var(--gt-e-1), 0 0 14px -4px var(--gt-cyan); }
+/* the real Sprunki art instead of emoji, and glyphs at the same height */
+#wars-dock .gt img { width: 30px; height: 30px; object-fit: contain; pointer-events: none; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.7)); }
+#wars-dock .gt > .gi { width: 26px; height: 26px; margin: 2px 0; }
+/* can't afford it / army full: dimmed, still pressable (the toast says why) */
+#wars-dock .gt.poor { opacity: 0.45; }
+/* nothing can train it: dimmed further and colourless */
+#wars-dock .gt.locked { opacity: 0.32; filter: grayscale(1); }
+#wars-dock .gt.poor:hover, #wars-dock .gt.locked:hover { transform: none; }
+/* queue badge: how many of this unit are ordered across every studio */
+#wars-dock .gt-q {
+  position: absolute; top: -7px; right: -7px;
+  min-width: 19px; height: 19px; padding: 0 5px;
+  border-radius: 10px;
+  background: var(--gt-cyan);
+  color: var(--gt-ink-on-lit);
+  font: 700 11px/19px var(--gt-font-ui);
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 0 2px var(--gt-pl-1);
+}
+#wars-dock .gt-key {
+  position: absolute; top: 3px; left: 5px;
+  font: 700 9px/1 var(--gt-font-mono);
+  color: var(--gt-ink-4);
+}
+#hud-wars.is-touch .gt-key { display: none; }
+/* training progress: a ring around the button; wars.js sets --p (0..1) */
+@property --p { syntax: '<number>'; inherits: true; initial-value: 0; }
+#wars-toolbar .gt-unit {
+  --p: 0;
+  transition: background var(--gt-d-2) var(--gt-ease-soft),
+              border-color var(--gt-d-2) var(--gt-ease-soft),
+              box-shadow var(--gt-d-2) var(--gt-ease-soft),
+              transform var(--gt-d-1) var(--gt-ease-snap),
+              --p 0.25s linear;
+}
+#wars-toolbar .gt-unit.busy::after {
+  content: "";
+  position: absolute; inset: -3px;
+  border-radius: calc(var(--gt-r-3) + 3px);
+  padding: 2px;
+  background: conic-gradient(var(--gt-cyan) calc(var(--p) * 1turn), rgba(53, 224, 255, 0.16) 0);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
+}
+/* Phones: the toolbar folds into rows; a scrolling row would hide STUDIO,
+   TOWER and UPGRADES off-screen. */
+@media (max-width: 620px) {
+  #wars-dock #wars-toolbar { flex-wrap: wrap; justify-content: center; width: max-content; }
+}
+
+/* selection chips: ARMY · IDLE · A-MOVE · STOP · CLEAR */
+#wars-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; pointer-events: auto; }
+.wchip {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  min-height: 30px; padding: 6px 12px;
+  font-family: var(--gt-font-ui);
+  font-size: 10px; font-weight: 700; letter-spacing: 0.08em;
+  color: var(--gt-ink-2);
+  background: var(--gt-hud);
+  border: 1px solid var(--gt-edge-bezel);
+  border-radius: var(--gt-r-pill);
+  box-shadow: var(--gt-e-1);
+  cursor: pointer;
+  transition: border-color var(--gt-d-2) var(--gt-ease-soft), color var(--gt-d-2) var(--gt-ease-soft);
+}
+.wchip b { color: var(--gt-ink-3); font-variant-numeric: tabular-nums; }
+.wchip.alert b { color: var(--gt-sig-2-ink); }
+.wchip:hover { border-color: var(--gt-cyan); color: var(--gt-ink-1); }
+/* A-MOVE armed: a lit red plate (the fill, not only the colour, says "on") */
+.wchip.active {
+  color: var(--gt-ink-on-lit);
+  background: var(--gt-red);
+  border-color: var(--gt-red-dk);
+}
+#hud-wars.is-touch .wchip { min-height: 44px; min-width: 44px; padding: 0 14px; }
+
+/* minimap: bottom-left on a desktop; wars.js draws it at ~8 Hz */
+#wars-minimap {
+  position: absolute; left: 16px; bottom: 16px;
+  width: 176px; height: 176px;
+  border: 1px solid var(--gt-edge-bezel);
+  border-radius: var(--gt-r-3);
+  background: var(--gt-hud);
+  box-shadow: var(--gt-e-2);
+  pointer-events: auto;
+  touch-action: none;
+  cursor: crosshair;
+}
+@media (max-width: 1180px) {
+  #wars-minimap { width: 140px; height: 140px; }
+}
+/* landscape phones: height is the scarce axis. The map shrinks into the
+   corner and the selection chips leave the dock for a column on the right
+   edge, so the dock is one toolbar tall. The dock drops its centring
+   transform because a transformed box would trap the chips' absolute
+   position inside it. */
+@media (max-height: 520px) {
+  #wars-minimap { width: 108px; height: 108px; left: 8px; bottom: 8px; }
+  #wars-dock { left: 0; right: 0; bottom: 8px; transform: none; width: auto; max-width: none; }
+  #wars-chips { position: absolute; right: 8px; bottom: 0; flex-direction: column; flex-wrap: nowrap; gap: 4px; }
+  #hud-wars.is-touch .wchip { min-height: 40px; }
+}
+/* portrait phones: the toolbar takes the bottom, so the map sits top-left
+   and the stat chips wrap to its right (ID + ID beats the shared 620px rule) */
+@media (max-width: 620px) {
+  #wars-minimap { width: 104px; height: 104px; left: 8px; top: 64px; bottom: auto; }
+  #hud-wars #wars-stats {
+    top: 64px; left: 120px; right: 8px;
+    transform: none; width: auto; max-width: none;
+    justify-content: flex-start;
+  }
+  #hud-wars #ws-diff-chip { display: none; }
+  #hud-wars.setup #wars-stats { left: 8px; }   /* no map beside it behind the setup card */
+}
+/* the setup card owns the screen until START */
+#hud-wars.setup #wars-dock, #hud-wars.setup #wars-minimap { display: none; }
+
+/* setup card: mode + difficulty before the match */
+#wars-setup {
+  position: absolute;
+  left: 50%; top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(540px, calc(100vw - 24px));
+  max-height: calc(100% - 24px);
+  overflow-y: auto;
+  padding: var(--gt-s-5);
+  text-align: center;
+  background: var(--gt-hud);
+  border: 1px solid var(--gt-edge-bezel);
+  border-radius: var(--gt-r-4);
+  box-shadow: var(--gt-e-4);
+  pointer-events: auto;
+  z-index: 36;
+}
+#wars-setup h2 {
+  font-family: var(--gt-font-ui);
+  font-size: var(--gt-t-2xl);
+  font-weight: 700;
+  letter-spacing: var(--gt-track-head);
+  line-height: var(--gt-lh-head);
+  color: var(--gt-ink-1);
+  margin-bottom: var(--gt-s-2);
+}
+#wars-setup .wsu-label {
+  font-family: var(--gt-font-ui);
+  font-size: var(--gt-t-xs);
+  font-weight: 600;
+  letter-spacing: var(--gt-track-tag);
+  color: var(--gt-ink-3);
+  margin: var(--gt-s-3) 0 var(--gt-s-2);
+}
+.wsu-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.wsu-opt {
+  min-height: 36px; padding: 8px 14px;
+  font-family: var(--gt-font-ui);
+  font-size: var(--gt-t-xs); font-weight: 700;
+  letter-spacing: var(--gt-track-label);
+  color: var(--gt-ink-2);
+  background: linear-gradient(180deg, var(--gt-pl-2), var(--gt-pl-1));
+  border: 1px solid var(--gt-edge-bezel);
+  border-radius: var(--gt-r-2);
+  box-shadow: var(--gt-e-1);
+  cursor: pointer;
+  transition: border-color var(--gt-d-2) var(--gt-ease-soft), color var(--gt-d-2) var(--gt-ease-soft);
+}
+.wsu-opt:hover { border-color: var(--gt-cyan); color: var(--gt-ink-1); }
+.wsu-opt.active {
+  color: var(--gt-ink-on-lit);
+  background: var(--gt-cyan);
+  border-color: var(--gt-cyan-dk);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -1px 0 rgba(0, 0, 0, 0.3);
+}
+.wsu-opt.horror.active { background: var(--gt-red); border-color: var(--gt-red-dk); }
+.wsu-opt:disabled { opacity: 0.36; cursor: not-allowed; }
+.wsu-opt.locked { border-style: dashed; }
+#wsu-blurb {
+  color: var(--gt-ink-2);
+  font-size: var(--gt-t-sm);
+  line-height: var(--gt-lh-body);
+  margin: var(--gt-s-4) 0 var(--gt-s-2);
+  min-height: 3.3em;
+}
+#wsu-best {
+  font-family: var(--gt-font-ui);
+  font-size: var(--gt-t-xs); font-weight: 700;
+  letter-spacing: var(--gt-track-label);
+  color: var(--gt-sig-2-ink);
+  min-height: 1.3em;
+  margin-bottom: var(--gt-s-4);
+}
 
 #wars-result {
   position: absolute;
   left: 50%; top: 50%;
   transform: translate(-50%, -50%);
-  width: min(440px, 90vw);
+  width: min(460px, calc(100vw - 24px));
+  max-height: calc(100% - 24px);
+  overflow-y: auto;
   padding: var(--gt-s-6) var(--gt-s-6);
   text-align: center;
   background: var(--gt-hud);
@@ -1218,7 +2182,39 @@ html, body {
   line-height: var(--gt-lh-body);
   margin-bottom: var(--gt-s-5);
 }
-#wars-restart {
+/* end-of-match summary: YOUR BAND vs THE STATIC */
+#wr-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--gt-font-ui);
+  font-size: var(--gt-t-xs);
+  font-variant-numeric: tabular-nums;
+  margin-bottom: var(--gt-s-2);
+}
+#wr-table th, #wr-table td {
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--gt-edge-hair);
+  text-align: right;
+  color: var(--gt-ink-1);
+  font-weight: 700;
+}
+#wr-table th[scope="row"] { text-align: left; color: var(--gt-ink-3); font-weight: 600; }
+#wr-table thead th { color: var(--gt-ink-3); letter-spacing: var(--gt-track-label); }
+#wr-table thead .p { color: var(--gt-cyan-ink); }
+#wr-table thead .e { color: var(--gt-red-ink); }
+#wars-result .wr-time { color: var(--gt-ink-3); font-size: var(--gt-t-xs); margin-bottom: var(--gt-s-3); }
+#wars-result #wr-best {
+  font-family: var(--gt-font-ui);
+  font-size: var(--gt-t-sm); font-weight: 700;
+  letter-spacing: var(--gt-track-label);
+  color: var(--gt-ink-2);
+  min-height: 1.2em;
+  margin-bottom: var(--gt-s-4);
+}
+#wars-result #wr-best.new { color: var(--gt-sig-2-ink); text-shadow: 0 0 18px var(--gt-sig-2); }
+.wr-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--gt-s-3); }
+
+#wars-restart, #wsu-start, #wars-setup-open {
   padding: 12px 24px;
   font-family: var(--gt-font-ui);
   font-size: var(--gt-t-sm); font-weight: 700;
@@ -1242,8 +2238,37 @@ html, body {
   transition: filter var(--gt-d-2) var(--gt-ease-out),
               transform var(--gt-d-1) var(--gt-ease-snap);
 }
-#wars-restart:hover  { filter: brightness(1.12); transform: translateY(-1px); }
-#wars-restart:active { filter: brightness(0.94); transform: translateY(1px); }
+/* the secondary choice is an outlined plate, not a second lit one */
+#wars-setup-open {
+  color: var(--gt-cyan-ink);
+  background: var(--gt-pl-1);
+  box-shadow: inset 0 0 0 1px var(--gt-cyan-dk);
+}
+#wars-restart:hover, #wsu-start:hover, #wars-setup-open:hover { filter: brightness(1.12); transform: translateY(-1px); }
+#wars-restart:active, #wsu-start:active, #wars-setup-open:active { filter: brightness(0.94); transform: translateY(1px); }
+
+/* focus rings for this mode's own controls (the shared FOCUS block lists
+   the toolbar and PLAY AGAIN); lit faces get the inverted ring */
+#hud-wars .wchip:focus-visible,
+#hud-wars .wsu-opt:focus-visible,
+#wars-techs .gt:focus-visible,
+#wars-setup-open:focus-visible {
+  outline: none;
+  box-shadow: var(--gt-focus-ring);
+}
+#hud-wars .wchip.active:focus-visible,
+#hud-wars .wsu-opt.active:focus-visible,
+#wsu-start:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 4px #07090C;
+}
+@media (pointer: coarse) {
+  .wsu-opt, .wchip, #wsu-start, #wars-setup-open { min-height: 44px; min-width: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #wsu-start:hover, #wsu-start:active, #wars-setup-open:hover, #wars-setup-open:active { transform: none; }
+  #wars-toolbar .gt-unit { transition: none; }
+}
 
 /* ================= HELP ================= */
 

@@ -27,19 +27,22 @@ const HELP = {
     '<b>SPRUNKI WARS</b> — a real-time strategy skirmish: raise a band, wage war on THE STATIC.',
   ],
   world: [
-    '<b>WASD</b> move · <b>SHIFT</b> run · <b>SPACE</b> jump · <b>drag</b> to orbit camera · <b>scroll</b> zoom.',
-    '<b>E</b> — talk to a nearby Sprunki. They each have a schedule: work, lunch, evening show, sleep.',
-    'Take <b>missions</b> from OREN, SKY, DURPLE and MR. TREE — earn fame ★.',
-    'In a <b>beat battle</b>, hit pads <b>1–4</b> exactly on the golden ring.',
-    'The stage comes alive after sunset. BLACK only appears at night…',
+    '<b>WASD</b> move · <b>SHIFT</b> run · <b>SPACE</b> jump · <b>drag</b> to orbit camera · <b>scroll / pinch</b> zoom. On touch the camera follows JASON by itself.',
+    '<b>E</b> — talk to a nearby Sprunki. All 20 live on the island, each with a schedule: work, lunch, the evening show, sleep.',
+    'Take <b>missions</b> from the villagers and earn fame ★. <b>J</b> opens the journal: the whole chain, deadlines and what each mission needs.',
+    'A <b>beat battle</b> is call and response: after the count-in, listen to the rival\'s bar, then play it back on pads <b>1–4</b>. Stronger rivals unlock as your fame grows.',
+    'In the evening the stage comes alive. Walk up the steps and press <b>E</b> to join the show and pick who performs.',
+    'Collect the 20 <b>Sound Cards</b> scattered over the island. BLACK only appears at night…',
   ],
   god: [
-    '<b>Drag</b> to orbit · <b>scroll</b> zoom · pick a tool, click the island.',
-    'Your tribe works on its own: <b>gatherers</b> bring food, <b>lumberjacks</b> chop trees for wood, <b>vibe keepers</b> dance faith into existence.',
-    'Villagers <b>ripen at their craft</b>: stick with one job and they climb gatherer → journeyman → <b>maestro</b> (glowing gold — faster, plus a bonus each cycle). The ★ by the pop counter shows how many maestros you have.',
-    '<b>Advance through 4 ages</b> — Stone Groove → Bronze Beat → Electric → Neon. Each age unlocks buildings & powers, and adds an instrument to the island\'s song.',
-    '<b>⏫ AGE UP</b> costs food + wood + faith and requires key buildings (hover the button).',
-    '<b>Wrath</b> (lightning → plague → meteor) also strikes your own people — losing a maestro sets you back minutes. The <b>🛡 ANTHEM</b> blessing shields one villager from the next lethal hit. Win by raising the <b>💎 Neon Monument</b>.',
+    '<b>Drag</b> to orbit · <b>right-drag / two fingers</b> to pan · <b>scroll / pinch</b> to zoom · <b>double-click</b> the island with 👁 LOOK to fly there · <b>H</b> or ⌂ HOME flies back to the camp.',
+    'Your tribe works on its own: <b>gatherers</b> bring food, <b>lumberjacks</b> chop trees for wood, <b>vibe keepers</b> dance faith into existence at totems, drums, speakers and stages. The music buildings multiply their faith.',
+    'Villagers <b>ripen at their craft</b>: stick with one job and they climb gatherer → journeyman → <b>maestro</b> (glowing gold, faster, with a bonus each cycle). The pop chip reads <b>pop / cap</b> ★maestros. Huts and houses raise the cap.',
+    '<b>Advance through 4 ages</b>: Stone Groove → Bronze Beat → Electric → Neon. The <b>⏫ checklist</b> under the stats shows what the next age still needs.',
+    '<b>🛕 GROOVE TEMPLE</b> (Age Ⅱ): open its rites with 📜 RITES or <b>T</b>. A rite drains faith while it runs. The <b>💎 Neon Monument</b> needs one tier-Ⅲ rite.',
+    '<b>Wrath</b> (bolt → plague → meteor) also strikes your own people and raises <b>fear</b>; blessings raise <b>love</b>. On touch, wrath and buildings take two taps: aim, then confirm. <b>🛡 ANTHEM</b> shields a villager from the next lethal hit.',
+    '<b>Buildings</b> need fairly flat, free ground. The ghost turns red where one cannot stand, and a toast says why. Trees on the site are cleared for +2🪵. The island has day and night.',
+    '<b>Island events</b> arrive every minute or two: storms, droughts, wanderers, termites, BLACK\'s eclipse… The banner under the stats says what to do.',
   ],
   aqua: [
     'There is nothing to do.',
@@ -55,12 +58,13 @@ const HELP = {
     'A certain <b>combo of four</b> unlocks SPRUNK MODE…',
   ],
   wars: [
-    '<b>An RTS skirmish.</b> You command <b>YOUR BAND</b> (cyan) against the AI faction <b>THE STATIC</b> (red — the same Sprunkis, corrupted).',
-    '<b>Left-click</b> a unit or <b>drag a box</b> to select · <b>right-click</b> to move / attack (tap-to-command on touch).',
-    '<b>Middle-drag</b> orbits the camera · <b>scroll</b> zooms · <b>WASD / arrows</b> scroll across the battlefield.',
-    'Your <b>ROADIES</b> mine <b>♪ BEATS</b> from speaker nodes. Spend beats to train an army from your <b>STUDIO</b>.',
-    '<b>THUMPER</b> tanks & bashes · <b>WOBBLER</b> shoots at range · <b>CHORISTER</b> heals nearby allies · <b>DIVA</b> lobs area-blast artillery.',
-    'Build extra <b>STUDIOS</b> forward, buy <b>AMP UP</b> for +30% damage, then level THE STATIC\'s <b>Main Stage</b> to win. Lose yours and it\'s over.',
+    '<b>An RTS.</b> You command <b>YOUR BAND</b> (cyan) against <b>THE STATIC</b> (red, the same Sprunkis corrupted). Before each match pick <b>SKIRMISH</b>, <b>STATIC STORM</b> (endless waves) or a campaign <b>GIG</b>, and a difficulty.',
+    '<b>Mouse:</b> left-click a unit or drag a box to select (<b>Shift</b> adds, <b>double-click</b> takes every unit of that type on screen) · <b>right-click</b> moves or attacks · <b>Ctrl + right-click</b> attack-moves · <b>middle-drag</b> orbits · <b>scroll</b> zooms to the pointer · <b>WASD / arrows</b> scroll · hold <b>Alt</b> to show every health bar.',
+    '<b>Touch:</b> tap units to add them, double-tap for every unit of that type · tap the ground to move, an enemy to attack · <b>long-press</b> clears · drag to scroll, pinch to zoom and turn · <b>A-MOVE</b> makes moving units fight on the way.',
+    '<b>Keys:</b> Z X C V B train · G studio · T tower · U upgrades · Q army · E idle roadies · H stop · F centre · <b>Space</b> jumps to the last alert · <b>Ctrl/Shift + 1–5</b> saves a group, <b>1–5</b> recalls it (twice recentres).',
+    'Your <b>ROADIES</b> mine <b>♪ BEATS</b> from speaker nodes. Train from your <b>STUDIO</b> (right-click a button to cancel an order) and raise <b>SPEAKER TOWERS</b>; your Main Stage fires back too. Select a building, then right-click (or tap) to set its rally point.',
+    '<b>THUMPER</b> beats WOBBLER · <b>WOBBLER</b> beats DIVA · <b>DIVA</b> beats THUMPER and buildings · <b>CHORISTER</b> heals. Hover a button for its matchups. <b>UPGRADES</b> add damage, carry, range, healing, armour and speed.',
+    'The minimap moves the camera and shows red pings where you are attacked. Level THE STATIC\'s <b>Main Stage</b> to win; lose yours and it\'s over.',
   ],
 };
 
@@ -542,7 +546,8 @@ function pauseGame() {
   persistMode();
   $('help-panel').classList.add('hidden');
   $('pause-sub').textContent = MODE_TITLE[currentName] ?? '';
-  $('pause-hint').textContent = PAUSE_HINT[currentName] ?? '';
+  // a mode may name its own restart (wars: which scenario and difficulty)
+  $('pause-hint').textContent = currentMode.pauseHint ?? PAUSE_HINT[currentName] ?? '';
   $('pause-options').classList.add('hidden');
   $('pause-settings').setAttribute('aria-expanded', 'false');
   // the HUD behind the backdrop must not take Tab focus or clicks
