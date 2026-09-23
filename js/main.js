@@ -22,7 +22,7 @@ const HELP = {
   menu: [
     '<b>SPRUNKI WORLD</b> — open-world life as JASON: explore, talk, run missions.',
     '<b>GOD MODE</b> — raise a society. Bless it. Or not.',
-    '<b>SEA-SPRUNKIES</b> — an aquarium. Interaction is forbidden (there is none).',
+    '<b>SEA-SPRUNKIES</b> — an aquarium. Interaction is forbidden (you may look around).',
     '<b>STUDIO</b> — the real Sprunki stage: 20 original sounds, dark phases, secret combos.',
     '<b>SPRUNKI WARS</b> — a real-time strategy skirmish: raise a band, wage war on THE STATIC.',
   ],
@@ -48,11 +48,14 @@ const HELP = {
     'There is nothing to do.',
     'That is the point.',
     'Breathe. Watch the Sea-Sprunkies. They are fine.',
+    'Drag, pinch or scroll to look around; the camera drifts back on its own.',
   ],
   mixer: [
-    '<b>Drag a card onto the stage</b> (or click / keys <b>1–0</b>) — 20 sounds: beats · effects · melodies · voices.',
+    '<b>Drag a card onto a spot</b> (or click / keys <b>1–0</b>) — 20 sounds: beats · effects · melodies · voices. On an empty spot it joins; on a performer it replaces them.',
     'New sounds wait for their next phrase and enter <b>from the top</b> · hit <b>⟳ SYNC</b> to snap everyone together now.',
-    '<b>Click</b> a performer to mute · <b>double-click</b> to remove · <b>drag empty space</b> to orbit.',
+    '<b>Click</b> a performer to mute · <b>double-click</b> to remove · drag a performer to another spot to swap, or down onto the roster to remove.',
+    '<b>Right-click or hold</b> a performer to SOLO them (<b>S</b> on a focused card).',
+    '<b>SHARE</b> copies a link to your mix · <b>SAVE MIX</b> saves a WAV · <b>● REC</b> records a video (it starts on the next bar).',
     '<b>PHASES Ⅰ–Ⅳ</b> (or key <b>P</b>) drag the whole mix darker — every loop is re-composed per phase.',
     'Put <b>BLACK</b> on stage and horror mode takes over. Add <b>OWAKCX</b> too… if you dare.',
     'A certain <b>combo of four</b> unlocks SPRUNK MODE…',
@@ -239,6 +242,9 @@ async function enter({ gesture = true } = {}) {
     $('overlay').classList.add('fade');
     booted = true;
     showMenu();
+    // a shared STUDIO mix (#studio=…) opens on the stage; the ENTER click
+    // above already unlocked the audio
+    if (/^#studio=/.test(location.hash)) selectMode('mixer');
     if (audio.ctx && audio.ctx.state !== 'running') ui.toast('Tap or press any key to turn the sound on', 4000);
   } catch (e) {
     // start() is retryable: it never stacks a second AudioContext
@@ -614,6 +620,11 @@ addEventListener('popstate', () => {
   if (paused) { showMenu(); return; }
   pauseGame();
   armBack();
+});
+
+// a mix link pasted while the menu is up; inside STUDIO the mixer reads it
+addEventListener('hashchange', () => {
+  if (booted && currentName === 'menu' && !loading && /^#studio=/.test(location.hash)) selectMode('mixer');
 });
 
 // ---------------- background / foreground ----------------

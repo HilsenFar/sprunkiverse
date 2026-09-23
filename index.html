@@ -156,11 +156,22 @@
 
   <!-- ===== MIXER HUD ===== -->
   <div id="hud-mixer" class="mode-hud hidden">
-    <div id="phase-select"></div>
-    <!-- Camera mode + auto-rotate. Populated by mixer.js so the two buttons
-         cannot drift out of sync with the state they report. -->
-    <div id="cam-select"></div>
-    <div id="kit-select"></div>
+    <!-- Phase + camera, then the kit row with the mix actions (share link,
+         save WAV, record video). Normal screens stack them centred above the
+         roster; short screens (landscape phones, 800x450) dock them to the
+         left and right edges so the performers keep the middle. All four are
+         populated by mixer.js so the buttons cannot drift out of sync with
+         the state they report. -->
+    <div id="mixer-controls">
+      <div id="mixer-left">
+        <div id="phase-select"></div>
+        <div id="cam-select"></div>
+      </div>
+      <div id="mixer-right">
+        <div id="kit-select"></div>
+        <div id="mix-actions"></div>
+      </div>
+    </div>
     <div id="roster"></div>
   </div>
 
@@ -259,7 +270,10 @@
 
   <!-- ===== AQUARIUM HUD ===== -->
   <div id="hud-aqua" class="mode-hud hidden">
-    <div id="aqua-caption">SEA-SPRUNKIES &middot; do not tap the glass</div>
+    <div id="aqua-bottom">
+      <div id="aqua-event" role="status" aria-live="polite"></div>
+      <div id="aqua-caption">SEA-SPRUNKIES &middot; do not tap the glass</div>
+    </div>
   </div>
 
   <!-- ===== WARS HUD ===== -->

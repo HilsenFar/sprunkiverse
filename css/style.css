@@ -43,7 +43,9 @@ html, body {
   touch-action: manipulation;   /* no double-tap zoom on fast taps (mute/remove) */
 }
 
-.card { touch-action: none; }   /* card drag must not scroll the roster on touch */
+/* STUDIO cards: a sideways swipe scrolls the roster natively (20 cards, ~5 fit
+   on a phone); only an upward pull is a drag onto the stage (mixer.js). */
+.card { touch-action: pan-x; }
 
 #stage {
   position: fixed; inset: 0;
@@ -534,10 +536,34 @@ html, body {
 
 /* ================= MIXER ROSTER ================= */
 
-#phase-select, #kit-select, #cam-select {
+/* The controls are one flex stack right above the roster: phase + camera on
+   top, the kit row under it. Being a stack, the rows re-flow on their own when
+   touch targets make them taller; mixer.js measures whatever they cover and
+   frames the stage in the space left above them. */
+#mixer-controls {
   position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
+  left: 0; right: 0; bottom: 138px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--gt-s-2);
+  pointer-events: none;
+}
+#mixer-left {
+  display: flex;
+  align-items: center;
+  gap: var(--gt-s-2);
+}
+#mixer-right {
+  display: flex;
+  flex-wrap: wrap;                          /* phones: the mix actions take a row of their own */
+  justify-content: center;
+  align-items: center;
+  gap: var(--gt-s-2);
+  max-width: calc(100% - var(--gt-s-4));   /* of #hud: the safe-area insets count */
+}
+#phase-select, #kit-select, #cam-select, #mix-actions {
+  position: relative;
   display: flex;
   gap: var(--gt-s-1);
   padding: 5px 8px;
@@ -547,26 +573,27 @@ html, body {
   box-shadow: var(--gt-e-2);
   pointer-events: auto;
 }
-#phase-select { bottom: 184px; }
 /* Pre-existing, not introduced here: five kits + SYNC measure 412px, so on a
    375px phone the row hung 19px off each edge. Same shrink-to-fit trap; the
    roster right below it already solves it exactly this way. */
 #kit-select {
-  bottom: 138px;
   width: max-content;
-  max-width: calc(100vw - var(--gt-s-4));
+  max-width: 100%;
   overflow-x: auto;
 }
 
-/* Camera controls sit above the phase row, on the right so they do not fight the
-   centred phase/kit stacks for the thumb zone on a phone. */
-#cam-select {
-  bottom: 230px;
-  left: auto;
-  right: var(--gt-s-3);
-  transform: none;
+/* While BLACK is on stage the phase is his: dimmed buttons and a hazard mark. */
+#phase-select .phase-lock { display: none; }
+#phase-select.locked .phase-lock {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  color: var(--gt-danger-ink);
 }
-#cam-select button {
+#phase-select.locked .phase-lock .gi { width: 15px; height: 15px; }
+#phase-select.locked button { opacity: .42; cursor: not-allowed; }
+#cam-select button, #mix-actions button {
+  position: relative;
   display: grid;
   place-items: center;
   width: 34px; height: 30px;
@@ -579,7 +606,8 @@ html, body {
               background var(--gt-d-2) var(--gt-ease-soft),
               border-color var(--gt-d-2) var(--gt-ease-soft);
 }
-#cam-select button:hover:not(:disabled) { color: var(--gt-ink-1); background: var(--gt-pl-2); }
+#cam-select button:hover:not(:disabled),
+#mix-actions button:hover:not(:disabled) { color: var(--gt-ink-1); background: var(--gt-pl-2); }
 #cam-select button.active {
   color: var(--gt-ink-on-lit);
   background: var(--gt-sig);
@@ -587,8 +615,44 @@ html, body {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), var(--gt-bloom-sm);
 }
 #cam-select button:disabled { opacity: .35; cursor: not-allowed; }
-#cam-select button:focus-visible { outline: none; box-shadow: var(--gt-focus-ring); }
-#cam-select .gi { width: 17px; height: 17px; }
+#cam-select button:focus-visible,
+#mix-actions button:focus-visible { outline: none; box-shadow: var(--gt-focus-ring); }
+#cam-select .gi, #mix-actions .gi { width: 17px; height: 17px; }
+
+/* The mix actions: SHARE (link), SAVE MIX (WAV), REC (video). REC is red when
+   it rolls, pulses while it waits for the bar, and carries its clock on a
+   badge that hangs off the button: the plate never changes size, so the
+   stage framing does not jump in the middle of a take. */
+#mix-actions button.busy { opacity: .5; cursor: progress; }
+#mix-actions #mix-rec .gi { color: var(--gt-danger); }
+#mix-actions #mix-rec.rec-on {
+  color: #fff;
+  background: var(--gt-danger);
+  border-color: var(--gt-red-dk);
+  box-shadow: 0 0 14px -2px var(--gt-danger);
+}
+#mix-actions #mix-rec.rec-on .gi { color: #fff; }
+#mix-actions #mix-rec.armed { animation: rec-armed 0.6s var(--gt-ease-soft) infinite alternate; }
+@keyframes rec-armed {
+  from { box-shadow: 0 0 0 0 transparent; }
+  to   { box-shadow: 0 0 0 3px var(--gt-danger); }
+}
+#mix-actions .rec-time {
+  position: absolute;
+  left: 50%; top: -11px;
+  transform: translateX(-50%);
+  padding: 1px 6px;
+  font-family: var(--gt-font-ui);
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 14px;
+  color: #fff;
+  background: var(--gt-danger);
+  border-radius: var(--gt-r-pill);
+  pointer-events: none;
+}
+#mix-actions .rec-time:empty { display: none; }
 
 #phase-select button {
   position: relative;
@@ -672,8 +736,11 @@ html, body {
   border-radius: var(--gt-r-4);
   box-shadow: var(--gt-e-2);
   pointer-events: auto;
-  max-width: 96vw;
+  /* of #hud, which is inset by the safe area (96vw ran under a landscape notch) */
+  max-width: calc(100% - var(--gt-s-4));
   overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--gt-edge-bezel) transparent;
 }
 .cat-gap {
   width: 2px;
@@ -695,6 +762,12 @@ html, body {
   width: 58px;
 }
 .card.drag-ghost img { height: 58px; }
+/* a performer carried down onto the roster leaves the stage */
+.card.drag-ghost.drop-remove {
+  border-color: var(--gt-danger);
+  box-shadow: 0 12px 40px -8px var(--gt-danger);
+  opacity: 0.7;
+}
 .card.dragging { opacity: 0.35; }
 
 .card {
@@ -754,6 +827,83 @@ html, body {
   font-size: 9px; font-weight: 700;
   color: var(--gt-ink-3);
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+}
+/* On stage but muted: the dot goes hollow. */
+.card.on-stage.muted .cdot { background: transparent; box-shadow: inset 0 0 0 1.5px var(--gt-ink-4); }
+/* Picked while the kit loads: it joins when the sounds are ready. */
+.card.queued {
+  border-color: var(--card-color, var(--gt-sig));
+  animation: card-queued 0.9s var(--gt-ease-soft) infinite alternate;
+}
+@keyframes card-queued {
+  from { box-shadow: 0 0 0 0 transparent; }
+  to   { box-shadow: 0 0 16px -3px var(--card-color, var(--gt-sig)); }
+}
+/* SOLO: the one performer still sounding gets a lit frame. */
+.card.on-stage.soloed {
+  border-style: solid;
+  border-color: var(--gt-sig-2);
+  box-shadow: 0 0 12px -3px var(--gt-sig-2);
+}
+.card.on-stage.soloed img { filter: none; }
+/* A take that failed to load, or a sound this kit does not have. */
+.card.no-sound { opacity: .38; cursor: not-allowed; }
+.card.no-sound:hover { transform: none; box-shadow: none; border-color: var(--gt-edge-hair); }
+/* First load of a kit: a 2px progress rule along the roster's bottom edge. */
+#roster.loading {
+  background-image: linear-gradient(90deg, var(--gt-sig), var(--gt-sig));
+  background-repeat: no-repeat;
+  background-position: left bottom;
+  background-size: calc(var(--load, 0) * 100%) 2px;
+}
+
+/* Short screens (landscape phones, 800x450 windows): three centred rows over
+   a 100px roster would leave the performers a ~70px strip. The rows dock to
+   the edges instead (phase 2x2 + camera on the left, kits on the right), the
+   cards get shorter, and mixer.js frames the stage between the docks. */
+@media (max-height: 560px) {
+  #mixer-controls {
+    top: 64px; bottom: 96px;
+    left: var(--gt-s-2); right: var(--gt-s-2);
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: flex-start;
+  }
+  #mixer-left { flex-direction: column; align-items: flex-start; gap: 6px; }
+  /* kits and the mix actions stand side by side: stacked they would not fit
+     between the top bar and the roster of a 360px landscape phone */
+  #mixer-right {
+    max-width: none; max-height: 100%; min-height: 0;
+    flex-wrap: nowrap; align-items: stretch; gap: 6px;   /* stretch: the kit column scrolls inside the dock */
+  }
+  #mix-actions { flex-direction: column; align-self: flex-start; border-radius: var(--gt-r-4); }
+  #phase-select { display: grid; grid-template-columns: repeat(2, auto); border-radius: var(--gt-r-4); }
+  #phase-select.locked .phase-lock { grid-column: 1 / -1; width: auto; height: 18px; }
+  #cam-select { border-radius: var(--gt-r-4); }
+  #kit-select {
+    flex-direction: column;
+    align-items: stretch;
+    width: auto;
+    max-height: 100%;
+    overflow-x: hidden;
+    overflow-y: auto;
+    border-radius: var(--gt-r-4);
+  }
+  #kit-select .sync-btn { margin-left: 0; margin-top: var(--gt-s-1); }
+  #roster { bottom: 8px; padding: 6px var(--gt-s-2); }
+  #roster .card img { height: 42px; }
+  #roster .card .cname { padding: 2px 1px 4px; }
+}
+@media (max-height: 560px) and (pointer: coarse) {
+  #mixer-controls { top: 70px; bottom: 90px; }
+}
+/* the 44px floor of TOUCH TARGETS below, for the mix actions */
+@media (pointer: coarse) {
+  #mix-actions button { min-width: 44px; min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card.queued { animation: none; box-shadow: 0 0 12px -3px var(--card-color, var(--gt-sig)); }
+  #mix-actions #mix-rec.armed { animation: none; box-shadow: 0 0 0 3px var(--gt-danger); }
 }
 
 /* ================= WORLD HUD ================= */
@@ -1841,14 +1991,26 @@ html, body {
 
 /* ================= AQUARIUM ================= */
 
-#aqua-caption {
+/* the event line and the caption share one bottom-anchored column, so each
+   pill can use the full HUD width and the event line always sits above the
+   caption however many lines either one wraps to */
+#aqua-bottom {
   position: absolute;
-  left: 50%; bottom: 26px;
-  transform: translateX(-50%);
+  left: 16px; right: 16px; bottom: 26px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+#aqua-caption {
+  max-width: 100%;
   font-family: var(--gt-font-ui);
   font-size: var(--gt-t-xs);
   font-weight: 600;
   letter-spacing: var(--gt-track-tag);
+  text-align: center;
   color: var(--gt-sky-ink);
   /* a plate like every other HUD text: a shadow alone measured 2.2-2.8:1
      against the sand and water behind it */
@@ -1857,6 +2019,31 @@ html, body {
   border: 1px solid var(--gt-edge-bezel);
   border-radius: var(--gt-r-pill);
   pointer-events: none;
+}
+
+/* what the tank is doing right now (feeding, a jam, a hatch, a close-up);
+   it fades in above the caption and out again on its own */
+#aqua-event {
+  max-width: 100%;
+  font-family: var(--gt-font-ui);
+  font-size: var(--gt-t-sm);
+  font-weight: 600;
+  letter-spacing: var(--gt-track-label);
+  text-align: center;
+  color: var(--gt-ink-1);
+  padding: 7px 14px;
+  background: var(--gt-hud);
+  border: 1px solid var(--gt-edge-bezel);
+  border-radius: var(--gt-r-pill);
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 0.9s ease, transform 0.9s ease;
+  pointer-events: none;
+}
+#aqua-event:empty { visibility: hidden; }
+#aqua-event.show { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  #aqua-event { transition: opacity 0.3s linear; transform: none; }
 }
 
 /* ================= SPRUNKI WARS ================= */
@@ -2601,8 +2788,8 @@ html, body {
    button 34×25, phase Ⅰ–Ⅳ and the camera pair 34×30, kit tabs 27 tall,
    ACCEPT / CLOSE 33, GOT IT and NEW SKIRMISH 40. On a coarse pointer every
    one of them gets the 44px floor; mouse users keep the compact plates. The
-   three mixer rows grow by 14px each, so they are re-stacked here as well,
-   otherwise the kit row would run into the phase row. (The ?touch URL switch
+   mixer rows are one flex stack (#mixer-controls), so they re-flow by
+   themselves when they grow. (The ?touch URL switch
    does not flip this query; test with real touch emulation.) */
 @media (pointer: coarse) {
   #topbar button, #quality-select button,
@@ -2616,8 +2803,6 @@ html, body {
   #pause-volume input[type="range"] { height: 44px; }
   #pause-volume input[type="range"]::-webkit-slider-thumb { width: 24px; height: 24px; margin-top: -10px; }
   #pause-volume input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; }
-  #phase-select { bottom: 204px; }
-  #cam-select { bottom: 270px; }
 }
 
 /* ================= FOCUS =================

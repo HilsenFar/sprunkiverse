@@ -49,7 +49,17 @@ const SHELL = [
   './js/modes/god/nature.js',
   './js/modes/god/buildings.js',
   './js/modes/mixer.js',
+  './js/modes/mixer/stage-camera.js',
+  './js/modes/mixer/wet-floor.js',
+  './js/modes/mixer/eq-wall.js',
+  './js/modes/mixer/mix-code.js',
+  './js/modes/mixer/record.js',
   './js/modes/aquarium.js',
+  './js/modes/aquarium/water.js',
+  './js/modes/aquarium/seabed.js',
+  './js/modes/aquarium/bubbles.js',
+  './js/modes/aquarium/school.js',
+  './js/modes/aquarium/life.js',
   './js/modes/wars.js',
   './js/modes/wars/data.js',
   './js/modes/wars/rules.js',
@@ -97,6 +107,7 @@ const CDN = [
   './assets/sprunki/backdrop_backdrop.svg',
   './assets/sprunki/backdrop_backdropevil.svg',
   './assets/sprunki/backdrop_scary-dark.png',
+  './assets/sprunki/backdrop_backdropcute.svg',   // STUDIO's SPRUNK MODE wall
 ];
 
 self.addEventListener('install', (e) => {
