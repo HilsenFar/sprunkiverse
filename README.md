@@ -1,6 +1,6 @@
 ﻿# Jason's Sprunkiverse
 
-A fan-made 3D Sprunki universe in the browser - music mixer, open world, god simulator and aquarium.
+A fan-made 3D Sprunki universe in the browser - music mixer, god simulator, aquarium and an RTS.
 
 Play: https://spil.gitato.net
 
