@@ -50,7 +50,7 @@
 <div id="overlay">
   <div class="title-wrap">
     <h1 class="logo"><em>JASON'S</em>SPRUNKI<span>VERSE</span></h1>
-    <p class="tagline">OPEN WORLD &middot; GOD SIM &middot; AQUARIUM &middot; MUSIC MIXER &middot; RTS</p>
+    <p class="tagline">GOD SIM &middot; AQUARIUM &middot; MUSIC MIXER &middot; RTS</p>
     <div id="loading-block">
       <div class="loadbar"><div id="loadbar-fill"></div></div>
       <p id="load-status">warming up the stage…</p>
@@ -70,7 +70,7 @@
 <div id="mode-loading" class="hidden" role="status" aria-live="polite">
   <div class="ml-card">
     <p class="ml-label">LOADING</p>
-    <p id="ml-title">SPRUNKI WORLD</p>
+    <p id="ml-title">STUDIO</p>
     <div class="loadbar"><div class="ml-sweep"></div></div>
   </div>
 </div>
@@ -99,12 +99,6 @@
     <!-- <button>, not <div>: these are the primary controls of the surface and
          they were unreachable by keyboard. main.js binds .mode-card + dataset.mode,
          both unchanged. -->
-    <button type="button" class="mode-card" data-mode="world">
-      <span class="mc-icon"><svg class="gi" aria-hidden="true"><use href="icons.svg#gi-globe"></use></svg></span>
-      <span class="mc-title">SPRUNKI WORLD</span>
-      <span class="mc-desc">Live as JASON the Sprunki. Explore, meet the villagers, run missions, win music battles.</span>
-      <span class="mc-go">PLAY <svg class="gi" aria-hidden="true"><use href="icons.svg#gi-chevron-right"></use></svg></span>
-    </button>
     <button type="button" class="mode-card" data-mode="god">
       <span class="mc-icon"><svg class="gi" aria-hidden="true"><use href="icons.svg#gi-bolt"></use></svg></span>
       <span class="mc-title">GOD MODE</span>
@@ -173,81 +167,6 @@
       </div>
     </div>
     <div id="roster"></div>
-  </div>
-
-  <!-- ===== WORLD HUD ===== -->
-  <div id="hud-world" class="mode-hud hidden">
-    <div id="world-top">
-      <div id="mission-tracker" class="hidden">
-        <h3 id="mt-title"></h3>
-        <p id="mt-desc"></p>
-        <div id="mt-progress"></div>
-      </div>
-      <div id="world-status">
-        <!-- #day-clock, #cards-chip and #fame are rewritten by world.js, so
-             their glyph is part of that string and cannot become an <svg> here. -->
-        <span id="day-clock">☀ 09:00</span>
-        <span id="cards-chip" class="hidden" title="Sound Cards found">♪ 0/20</span>
-        <span id="fame">★ 0</span>
-        <button id="btn-journal" type="button" title="Journal (J)" aria-label="Journal"><svg class="gi" aria-hidden="true"><use href="icons.svg#gi-menu"></use></svg></button>
-      </div>
-    </div>
-    <div id="interact-prompt" class="hidden">Press <b>E</b> to talk</div>
-    <!-- A villager saying one of their lines; world.js places it over their head. -->
-    <div id="world-bubble" class="hidden" aria-hidden="true"></div>
-    <div id="card-pop" class="hidden" role="status" aria-live="polite">
-      <img id="cp-portrait" alt="" />
-      <div>
-        <h4 id="cp-title"></h4>
-        <b id="cp-name"></b>
-        <p id="cp-text"></p>
-      </div>
-    </div>
-    <div id="touch-controls" class="hidden">
-      <div id="joystick"><div id="joy-knob"></div></div>
-      <div id="touch-buttons">
-        <button id="btn-jump" type="button" title="Jump" aria-label="Jump"><svg class="gi" aria-hidden="true"><use href="icons.svg#gi-chevron-up"></use></svg></button>
-        <button id="btn-interact" type="button" title="Talk" aria-label="Talk">E</button>
-      </div>
-    </div>
-    <div id="dialogue" class="hidden">
-      <img id="dlg-portrait" alt="" />
-      <div id="dlg-body">
-        <h3 id="dlg-name"></h3>
-        <p id="dlg-text"></p>
-        <div id="dlg-buttons">
-          <button id="dlg-accept" class="hidden" type="button">ACCEPT</button>
-          <button id="dlg-battle" class="hidden" type="button">BATTLE</button>
-          <button id="dlg-close" type="button">CLOSE</button>
-        </div>
-      </div>
-    </div>
-    <div id="battle" class="hidden">
-      <div id="battle-head">
-        <span id="battle-title">BEAT BATTLE</span>
-        <span id="battle-score">0</span>
-        <button id="battle-quit" type="button" title="Give up" aria-label="Give up"><svg class="gi" aria-hidden="true"><use href="icons.svg#gi-close"></use></svg></button>
-      </div>
-      <div id="battle-msg">GET READY…</div>
-      <!-- Accuracy so far; the notch is the score this tier needs to win. -->
-      <div id="battle-meter" aria-hidden="true"><div id="battle-bar-fill"></div><i id="battle-bar-mark"></i></div>
-      <div id="battle-combo" aria-live="off"></div>
-      <div id="battle-pads">
-        <div class="pad" data-lane="0" tabindex="0" role="button" aria-label="Pad 1"><span>1</span></div>
-        <div class="pad" data-lane="1" tabindex="0" role="button" aria-label="Pad 2"><span>2</span></div>
-        <div class="pad" data-lane="2" tabindex="0" role="button" aria-label="Pad 3"><span>3</span></div>
-        <div class="pad" data-lane="3" tabindex="0" role="button" aria-label="Pad 4"><span>4</span></div>
-      </div>
-    </div>
-    <div id="journal" class="hidden" role="dialog" aria-labelledby="journal-title">
-      <div class="jr-head"><h2 id="journal-title">JOURNAL</h2><span id="jr-sub"></span></div>
-      <div id="jr-body"></div>
-      <div class="jr-foot">
-        <button id="jr-reset" type="button">RESET ISLAND</button>
-        <button id="jr-close" type="button">CLOSE</button>
-      </div>
-    </div>
-    <!-- #show-panel (the evening show's four slots) is built by js/modes/world/concert.js. -->
   </div>
 
   <!-- ===== GOD HUD ===== -->

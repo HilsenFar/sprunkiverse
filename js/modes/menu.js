@@ -28,9 +28,6 @@ const LOOKS = {
   // the title: the three signal colours of the design system
   menu:  { fog: 0x0a0812, fogD: 0.045, sky: 0x2b2146, ground: 0x07060c, hemi: 0.5, key: 0xffeedd, keyI: 1.0,
            beams: [0xb44dff, 0xf5c451, 0x19e0ff], beamI: 1.0, bubbles: 0 },
-  // warm daylight
-  world: { fog: 0x1b2638, fogD: 0.032, sky: 0x8fb8ff, ground: 0x2a2014, hemi: 1.1, key: 0xffd49a, keyI: 1.5,
-           beams: [0xffc873, 0xfff1d6, 0xffb35c], beamI: 0.65, bubbles: 0 },
   // gold rays from above
   god:   { fog: 0x170f05, fogD: 0.04, sky: 0x5a4020, ground: 0x0a0704, hemi: 0.6, key: 0xffe2a0, keyI: 1.0,
            beams: [0xf5c451, 0xffe08a, 0xf5c451], beamI: 1.45, bubbles: 0 },

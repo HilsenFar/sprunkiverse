@@ -638,7 +638,7 @@ const TAIL_SAMPLES = SR;
 // old way, cost next to nothing.
 const TWO_PASS_LOOPS = new Set(['thump', 'tunner']);
 
-// the loops SPRUNKI WORLD, GOD MODE, SEA-SPRUNKIES and WARS play render first
+// the loops GOD MODE, SEA-SPRUNKIES and WARS play render first
 const ESSENTIAL = ['thump', 'boom', 'chime', 'nova', 'voxo', 'drift'];
 
 const PHASE_RATES = [1, 0.97, 0.92, 0.85];

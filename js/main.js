@@ -10,7 +10,6 @@ import { CHARACTERS, CHARACTERS_EXTRA, JASON_SPEC, renderPortraits } from './cha
 // a namespace import: the quality hook below is optional, never a hard link
 import * as sprites from './sprites3d.js';
 import { MenuStage } from './modes/menu.js';
-import { WorldMode } from './modes/world.js';
 import { GodMode } from './modes/god.js';
 import { AquariumMode } from './modes/aquarium.js';
 import { MixerMode } from './modes/mixer.js';
@@ -20,19 +19,10 @@ const $ = (id) => document.getElementById(id);
 
 const HELP = {
   menu: [
-    '<b>SPRUNKI WORLD</b> — open-world life as JASON: explore, talk, run missions.',
     '<b>GOD MODE</b> — raise a society. Bless it. Or not.',
     '<b>SEA-SPRUNKIES</b> — an aquarium. Interaction is forbidden (you may look around).',
     '<b>STUDIO</b> — the real Sprunki stage: 20 original sounds, dark phases, secret combos.',
     '<b>SPRUNKI WARS</b> — a real-time strategy skirmish: raise a band, wage war on THE STATIC.',
-  ],
-  world: [
-    '<b>WASD</b> move · <b>SHIFT</b> run · <b>SPACE</b> jump · <b>drag</b> to orbit camera · <b>scroll / pinch</b> zoom. On touch the camera follows JASON by itself.',
-    '<b>E</b> — talk to a nearby Sprunki. All 20 live on the island, each with a schedule: work, lunch, the evening show, sleep.',
-    'Take <b>missions</b> from the villagers and earn fame ★. <b>J</b> opens the journal: the whole chain, deadlines and what each mission needs.',
-    'A <b>beat battle</b> is call and response: after the count-in, listen to the rival\'s bar, then play it back on pads <b>1–4</b>. Stronger rivals unlock as your fame grows.',
-    'In the evening the stage comes alive. Walk up the steps and press <b>E</b> to join the show and pick who performs.',
-    'Collect the 20 <b>Sound Cards</b> scattered over the island. BLACK only appears at night…',
   ],
   god: [
     '<b>Drag</b> to orbit · <b>right-drag / two fingers</b> to pan · <b>scroll / pinch</b> to zoom · <b>double-click</b> the island with 👁 LOOK to fly there · <b>H</b> or ⌂ HOME flies back to the camp.',
@@ -259,12 +249,12 @@ async function enter({ gesture = true } = {}) {
 
 // ---------------- mode switching ----------------
 
-const MODE_CLASSES = { world: WorldMode, god: GodMode, aqua: AquariumMode, mixer: MixerMode, wars: WarsMode };
+const MODE_CLASSES = { god: GodMode, aqua: AquariumMode, mixer: MixerMode, wars: WarsMode };
 // the names players see, for the debug hook and old links
 const MODE_ALIAS = { aquarium: 'aqua', sea: 'aqua', studio: 'mixer', rts: 'wars' };
 
 const MODE_TITLE = {
-  menu: 'THE SPRUNKIVERSE', world: 'SPRUNKI WORLD', god: 'GOD MODE',
+  menu: 'THE SPRUNKIVERSE', god: 'GOD MODE',
   aqua: 'SEA-SPRUNKIES', mixer: 'STUDIO', wars: 'SPRUNKI WARS',
 };
 
@@ -427,7 +417,7 @@ function showMenu() {
 const cards = [...document.querySelectorAll('.mode-card')];
 // Modes whose round survives a visit to the menu (the others start fresh on
 // every enter()). A mode can say so itself with an `inProgress` getter.
-const KEEPS_ROUND = new Set(['world', 'god']);
+const KEEPS_ROUND = new Set(['god']);
 
 for (const card of cards) {
   const name = card.dataset.mode;
@@ -447,10 +437,12 @@ for (const card of cards) {
   card.addEventListener('blur', () => menuStage.preview(null));
 }
 
+// SPRUNKI WORLD was retired on 25/9-2026: its save would sit in storage forever
+store.remove('mode:world');
+
 // Right after a reload no mode is built yet, but the saves say which rounds
 // are waiting. Each test reads only what that mode's serialize() writes.
 const SAVED_ROUND = {
-  world: (o) => o.fame > 0 || o.day > 0,
   god: (o) => Array.isArray(o.villagers) && o.villagers.length > 0 && !o.won,
   wars: (o) => !!o.match,
 };
@@ -552,7 +544,6 @@ $('help-close').onclick = () => $('help-panel').classList.add('hidden');
 // settings the player picked.
 
 const PAUSE_HINT = {
-  world: 'RESTART: JASON back on the plaza, a fresh morning. Fame and missions stay.',
   god: 'RESTART: a new tribe in the Stone Groove age.',
   aqua: 'RESTART: the observer returns to the first view.',
   mixer: 'RESTART: clears the stage. Kit and phase stay.',
@@ -845,7 +836,7 @@ addEventListener('keydown', (e) => {
     setMuted(!settings.muted, { announce: true });
   }
   // the modes bind their keys after this listener, so a paused mode gets
-  // none of them (the mixer's 1–0 and P, the world's E, would still act)
+  // none of them (the mixer's 1–0 and P, the god's T and H, would still act)
   if (paused) e.stopImmediatePropagation();
 });
 
@@ -931,7 +922,7 @@ engine.renderer.setAnimationLoop(() => step(Math.min(clock.getDelta(), 0.05)));
 
 // debug / automation hook. selectMode here is the instant path (no plate, no
 // awaited compile): the mode is live when the call returns, so
-// `S.selectMode('world'); S.mode.update(0.05)` works. openMode is the path a
+// `S.selectMode('god'); S.mode.update(0.05)` works. openMode is the path a
 // card click takes. step(dt) runs one full frame (pad, menu or mode, engine).
 window.__SPRUNKIVERSE__ = {
   engine, audio, ui, modes, pad, store, settings, menuStage,

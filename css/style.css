@@ -13,8 +13,6 @@
      · HUD plates are opaque (--gt-hud) and carry no backdrop-filter — a
        translucent panel over a canvas has no contrast guarantee, and the blur
        is paid every frame.
-     · The touch joystick keeps its translucency: you have to see the ground
-       through the thing your thumb is standing on.
    ============================================================ */
 
 /* External <use> clones the symbol but does not always carry the sprite's own
@@ -383,7 +381,7 @@ html, body {
 /* ================= SHARED HUD ================= */
 
 /* The canvas runs edge to edge (viewport-fit=cover); the HUD box is inset by
-   the safe area, so every edge-anchored control (topbar, joystick, toolbars,
+   the safe area, so every edge-anchored control (topbar, toolbars, minimap,
    roster) clears a notch, a cutout or the home indicator without each mode
    having to know. The insets are 0 on everything else. The pause backdrop is
    position:fixed and still dims the whole screen. */
@@ -906,21 +904,11 @@ html, body {
   #mix-actions #mix-rec.armed { animation: none; box-shadow: 0 0 0 3px var(--gt-danger); }
 }
 
-/* ================= WORLD HUD ================= */
-
-#world-top {
-  position: absolute; top: 60px; left: 18px; right: 18px;
-  display: flex; justify-content: space-between; align-items: flex-start;
-  pointer-events: none;
-}
-#world-status {
-  margin-left: auto;
-  display: flex; gap: var(--gt-s-2);
-}
+/* ================= HUD CHIPS ================= */
 
 /* One chip pattern for every HUD readout. Opaque, so the ratio holds whatever
    the canvas draws behind it. */
-#world-status span, #god-stats span, #wars-stats span {
+#god-stats span, #wars-stats span {
   display: inline-flex; align-items: center; gap: 6px;
   background: var(--gt-hud);
   border: 1px solid var(--gt-edge-bezel);
@@ -933,647 +921,15 @@ html, body {
   color: var(--gt-ink-3);
   box-shadow: var(--gt-e-1);
 }
-#world-status span .gi, #god-stats span .gi, #wars-stats span .gi {
+#god-stats span .gi, #wars-stats span .gi {
   width: 1.15em; height: 1.15em; vertical-align: 0;
 }
 /* Numerals that change in place must not reflow the chip around them. */
-#day-clock, #fame,
-#god-stats b, #wars-stats b, #battle-score {
+#god-stats b, #wars-stats b {
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1;
 }
 #god-stats b, #wars-stats b { color: var(--gt-ink-1); font-size: var(--gt-t-sm); font-weight: 700; }
-#fame { color: var(--gt-sig-2-ink); }
-
-#mission-tracker {
-  max-width: 300px;
-  background: var(--gt-hud);
-  border: 1px solid var(--gt-edge-bezel);
-  border-left: 3px solid var(--gt-sig-2);
-  border-radius: var(--gt-r-3);
-  padding: var(--gt-s-3) var(--gt-s-4);
-  box-shadow: var(--gt-e-2);
-}
-#mission-tracker h3 {
-  font-family: var(--gt-font-ui);
-  font-size: var(--gt-t-xs); font-weight: 700;
-  letter-spacing: var(--gt-track-label);
-  color: var(--gt-sig-2-ink);
-  margin-bottom: 6px;
-}
-#mission-tracker p { font-size: var(--gt-t-sm); color: var(--gt-ink-2); line-height: var(--gt-lh-body); }
-/* A beat battle owns the screen: on a landscape phone the mission card would
-   sit over the battle panel's corner (world.js sets .battling). */
-#hud-world.battling #mission-tracker { display: none; }
-#mt-progress {
-  margin-top: var(--gt-s-2);
-  font-family: var(--gt-font-ui);
-  font-size: var(--gt-t-sm); font-weight: 700;
-  letter-spacing: var(--gt-track-label);
-  color: var(--gt-green-ink);
-  font-variant-numeric: tabular-nums;
-}
-
-/* ---- touch controls (world) ---- */
-#touch-controls { pointer-events: none; }
-/* Deliberately translucent: you steer by what you can see underneath it. */
-#joystick {
-  position: absolute;
-  left: 22px; bottom: 30px;
-  width: 118px; height: 118px;
-  border-radius: 50%;
-  background: rgba(12, 15, 21, 0.5);
-  border: 1px solid var(--gt-edge-bezel);
-  pointer-events: auto;
-  touch-action: none;
-}
-#joy-knob {
-  position: absolute;
-  left: 50%; top: 50%;
-  width: 52px; height: 52px;
-  margin: -26px 0 0 -26px;
-  border-radius: 50%;
-  background: rgba(180, 77, 255, 0.45);
-  border: 1px solid var(--gt-sig);
-  box-shadow: 0 0 16px -2px var(--gt-sig);
-  pointer-events: none;
-}
-#touch-buttons {
-  position: absolute;
-  right: 22px; bottom: 34px;
-  display: flex; flex-direction: column; gap: var(--gt-s-3);
-  pointer-events: auto;
-}
-#touch-buttons button {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 62px; height: 62px;
-  border-radius: 50%;
-  font-family: var(--gt-font-ui);
-  font-size: var(--gt-t-lg); font-weight: 700;
-  color: var(--gt-ink-1);
-  background: var(--gt-hud);
-  border: 1px solid var(--gt-edge-bezel);
-  box-shadow: var(--gt-e-2);
-  cursor: pointer;
-  touch-action: none;
-}
-#touch-buttons button .gi { width: 1.4em; height: 1.4em; vertical-align: 0; }
-#btn-interact { color: var(--gt-sig-2-ink); border-color: var(--gt-gold-dk); }
-
-@media (max-width: 620px) {
-  .brand { display: none; }
-  #topbar { padding: var(--gt-s-2) var(--gt-s-2); }
-  #topbar button, #quality-select button { padding: 6px 8px; font-size: 10px; letter-spacing: 0.06em; }
-}
-
-#interact-prompt {
-  position: absolute;
-  left: 50%; bottom: 22%;
-  transform: translateX(-50%);
-  padding: 9px 18px;
-  border-radius: var(--gt-r-pill);
-  background: var(--gt-hud);
-  border: 1px solid var(--gt-edge-bezel);
-  box-shadow: var(--gt-e-2);
-  font-family: var(--gt-font-ui);
-  font-size: var(--gt-t-sm);
-  color: var(--gt-ink-2);
-  pointer-events: none;
-}
-#interact-prompt b { color: var(--gt-sig-2-ink); }
-
-#dialogue {
-  position: absolute;
-  left: 50%; bottom: 40px;
-  transform: translateX(-50%);
-  width: min(560px, 92vw);
-  display: flex; gap: var(--gt-s-4);
-  padding: var(--gt-s-4);
-  background: var(--gt-hud);
-  border: 1px solid var(--gt-edge-bezel);
-  border-radius: var(--gt-r-4);
-  pointer-events: auto;
-  box-shadow: var(--gt-e-3);
-}
-#dlg-portrait {
-  width: 86px; height: 86px;
-  border-radius: var(--gt-r-3);
-  border: 1px solid var(--gt-edge-hair);
-  background: var(--gt-sub-1);
-  flex: 0 0 auto;
-}
-#dlg-body { flex: 1; }
-#dlg-name {
-  font-family: var(--gt-font-ui);
-  font-size: var(--gt-t-sm); font-weight: 700;
-  letter-spacing: var(--gt-track-label);
-  color: var(--gt-sig-2-ink);
-  margin-bottom: 6px;
-}
-#dlg-text {
-  font-family: var(--gt-font-body);
-  font-size: var(--gt-t-base);
-  line-height: var(--gt-lh-body);
-  color: var(--gt-ink-2);
-  min-height: 44px;
-}
-#dlg-buttons { display: flex; gap: var(--gt-s-2); margin-top: var(--gt-s-3); }
-#dlg-buttons button {
-  padding: 9px 18px;
-  font-family: var(--gt-font-ui);
-  font-size: var(--gt-t-xs); font-weight: 600;
-  letter-spacing: var(--gt-track-btn);
-  text-transform: uppercase;
-  border-radius: var(--gt-r-2);
-  border: 1px solid var(--gt-edge-bezel);
-  background: linear-gradient(180deg, var(--gt-pl-2), var(--gt-pl-1));
-  color: var(--gt-ink-2);
-  box-shadow: var(--gt-e-1);
-  cursor: pointer;
-  transition: background var(--gt-d-2) var(--gt-ease-soft),
-              color var(--gt-d-2) var(--gt-ease-soft),
-              border-color var(--gt-d-2) var(--gt-ease-soft);
-}
-#dlg-buttons button:hover {
-  background: linear-gradient(180deg, var(--gt-pl-3), var(--gt-pl-2));
-  color: var(--gt-ink-1);
-  border-color: var(--gt-sig);
-}
-/* ID + ID beats "#dlg-buttons button", so the !important trio is gone. */
-#dlg-buttons #dlg-accept {
-  color: var(--gt-ink-on-lit);
-  background: var(--gt-sig);
-  border-color: var(--gt-sig-dk);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.45),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.3),
-    var(--gt-bloom-sm);
-}
-#dlg-buttons #dlg-accept:hover { color: var(--gt-ink-on-lit); filter: brightness(1.12); }
-
-/* ---- status row extras (world) ---- */
-/* The fame chip carries the player's title after the count (world.js). */
-#fame .fame-title {
-  font-weight: 600;
-  color: var(--gt-ink-3);
-  white-space: nowrap;
-}
-#cards-chip { color: var(--gt-cyan-ink); }
-/* A chip-shaped button, so it reads as part of the status row. */
-#btn-journal {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 34px; height: 32px;
-  padding: 0;
-  color: var(--gt-ink-2);
-  background: var(--gt-hud);
-  border: 1px solid var(--gt-edge-bezel);
-  border-radius: var(--gt-r-pill);
-  box-shadow: var(--gt-e-1);
-  cursor: pointer;
-  pointer-events: auto;
-  transition: color var(--gt-d-2) var(--gt-ease-soft),
-              border-color var(--gt-d-2) var(--gt-ease-soft);
-}
-#btn-journal .gi { width: 1.15em; height: 1.15em; vertical-align: 0; }
-#btn-journal:hover { color: var(--gt-ink-1); border-color: var(--gt-sig); }
-
-/* Phones: the chips get a row of their own above the mission card, and the
-   title after the fame count goes (the number is what matters at a glance). */
-@media (max-width: 620px) {
-  #world-top {
-    top: 54px; left: 10px; right: 10px;
-    flex-direction: column; align-items: stretch;
-    gap: var(--gt-s-2);
-  }
-  #world-status { order: -1; margin-left: 0; justify-content: flex-end; flex-wrap: wrap; }
-  #fame .fame-title { display: none; }
-  #mission-tracker { max-width: 250px; padding: var(--gt-s-2) var(--gt-s-3); }
-  #mission-tracker p { font-size: var(--gt-t-xs); }
-}
-
-/* ---- speech bubble: a villager's line over their head ---- */
-/* Fixed, not absolute: world.js places it in viewport pixels (projected from
-   the villager's head), and #hud itself is inset by the safe area. A lit
-   plate with dark ink, the one light surface in the HUD, so it reads as the
-   character talking rather than the game. */
-#world-bubble {
-  position: fixed; left: 0; top: 0;
-  transform: translate(-50%, calc(-100% - 8px));
-  max-width: min(260px, 70vw);
-  padding: 7px 12px;
-  border-radius: var(--gt-r-3);
-  background: var(--gt-ink-1);
-  color: var(--gt-ink-on-lit);
-  font-family: var(--gt-font-body);
-  font-size: var(--gt-t-sm);
-  font-weight: 600;
-  line-height: var(--gt-lh-head);
-  text-align: center;
-  box-shadow: var(--gt-e-2);
-  pointer-events: none;
-}
-#world-bubble::after {
-  content: "";
-  position: absolute;
-  left: 50%; bottom: -6px;
-  margin-left: -6px;
-  border: 6px solid transparent;
-  border-bottom: 0;
-  border-top-color: var(--gt-ink-1);
-}
-
-/* ---- Sound Card pickup ---- */
-#card-pop {
-  position: absolute;
-  left: 50%; bottom: calc(22% + 52px);
-  transform: translateX(-50%);
-  width: min(380px, 92vw);
-  display: flex; align-items: center; gap: var(--gt-s-3);
-  padding: var(--gt-s-3) var(--gt-s-4);
-  background: var(--gt-hud);
-  border: 1px solid var(--gt-edge-bezel);
-  border-left: 3px solid var(--gt-cyan);
-  border-radius: var(--gt-r-3);
-  box-shadow: var(--gt-e-3);
-  pointer-events: none;
-  animation: card-pop-in 320ms var(--gt-ease-snap) both;
-}
-#cp-portrait {
-  width: 56px; height: 56px;
-  flex: 0 0 auto;
-  object-fit: contain;
-  border-radius: var(--gt-r-2);
-  border: 1px solid var(--gt-edge-hair);
-  background: var(--gt-sub-1);
-}
-#cp-title {
-  font-family: var(--gt-font-ui);
-  font-size: var(--gt-t-xs); font-weight: 700;
-  letter-spacing: var(--gt-track-label);
-  color: var(--gt-cyan-ink);
-}
-#cp-name {
-  display: block;
-  font-family: var(--gt-font-ui);
-  font-size: var(--gt-t-sm);
-  letter-spacing: var(--gt-track-label);
-  color: var(--gt-ink-1);
-}
-#cp-text { font-size: var(--gt-t-sm); line-height: var(--gt-lh-body); color: var(--gt-ink-2); }
-@keyframes card-pop-in {
-  0%   { opacity: 0; transform: translateX(-50%) translateY(10px); }
-  100% { opacity: 1; transform: translateX(-50%); }
-}
-/* A landscape phone: over the prompt it sat on JASON himself; down at the
-   bottom edge, between the joystick and the buttons, it covers nobody. */
-@media (max-height: 480px) {
-  #card-pop { bottom: 10px; width: min(380px, 58vw); padding: var(--gt-s-2) var(--gt-s-3); }
-  #cp-portrait { width: 44px; height: 44px; }
-}
-
-/* ---- dialogue: the challenge button beside ACCEPT ---- */
-#dlg-buttons #dlg-battle { color: var(--gt-sig-2-ink); border-color: var(--gt-gold-dk); }
-/* a title means the rival wants more fame first (world.js sets it) */
-#dlg-buttons #dlg-battle[title] { opacity: 0.72; }
-
-/* ---- journal (J) ---- */
-#journal {
-  position: absolute;
-  left: 50%; top: 50%;
-  transform: translate(-50%, -50%);
-  width: min(520px, 92vw);
-  max-height: calc(100% - 2 * var(--gt-s-3));
-  display: flex; flex-direction: column;
-  padding: var(--gt-s-5);
-  background: var(--gt-hud);
-  border: 1px solid var(--gt-edge-bezel);
-  border-radius: var(--gt-r-4);
-  box-shadow: var(--gt-e-4);
-  pointer-events: auto;
-  z-index: 30;
-}
-.jr-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--gt-s-3); }
-#journal h2 {
-  font-family: var(--gt-font-ui);
-  font-size: var(--gt-t-md); font-weight: 700;
-  letter-spacing: var(--gt-track-tag);
-  color: var(--gt-ink-1);
-}
-#jr-sub {
-  font-family: var(--gt-font-ui);
-  font-weight: 700;
-  color: var(--gt-sig-2-ink);
-  font-variant-numeric: tabular-nums;
-}
-#jr-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
-#jr-body h3 {
-  margin: var(--gt-s-4) 0 var(--gt-s-2);
-  font-family: var(--gt-font-ui);
-  font-size: var(--gt-t-xs); font-weight: 700;
-  letter-spacing: var(--gt-track-label);
-  color: var(--gt-ink-3);
-}
-#jr-body h3 small { margin-left: 6px; font-weight: 600; color: var(--gt-ink-4); }
-.jr-list { list-style: none; display: grid; gap: var(--gt-s-1); }
-.jr-list li {
-  display: flex; flex-direction: column; gap: 2px;
-  padding: 8px 10px;
-  background: var(--gt-pl-1);
-  border: 1px solid var(--gt-edge-hair);
-  border-radius: var(--gt-r-2);
-}
-.jr-list li b {
-  font-family: var(--gt-font-ui);
-  font-size: var(--gt-t-sm);
-  letter-spacing: var(--gt-track-label);
-  color: var(--gt-ink-1);
-}
-.jr-list li span { font-size: var(--gt-t-sm); color: var(--gt-ink-2); }
-.jr-list li.jr-active { cursor: pointer; }
-.jr-list li.jr-active:hover { border-color: var(--gt-sig); }
-.jr-list li.tracked { border-left: 3px solid var(--gt-sig-2); }
-.jr-note, .jr-done, .jr-stats { font-size: var(--gt-t-sm); line-height: var(--gt-lh-body); color: var(--gt-ink-2); }
-.jr-note { margin-top: var(--gt-s-3); color: var(--gt-ink-3); font-style: italic; }
-.jr-foot { display: flex; gap: var(--gt-s-2); margin-top: var(--gt-s-4); }
-.jr-foot button {
-  flex: 1;
-  padding: 10px 14px;
-  font-family: var(--gt-font-ui);
-  font-size: var(--gt-t-xs); font-weight: 600;
-  letter-spacing: var(--gt-track-btn);
-  text-transform: uppercase;
-  color: var(--gt-ink-2);
-  background: linear-gradient(180deg, var(--gt-pl-2), var(--gt-pl-1));
-  border: 1px solid var(--gt-edge-bezel);
-  border-radius: var(--gt-r-2);
-  box-shadow: var(--gt-e-1);
-  cursor: pointer;
-}
-.jr-foot button:hover { color: var(--gt-ink-1); border-color: var(--gt-sig); }
-/* the destructive one says so in its ink; the confirm step is in world.js */
-.jr-foot #jr-reset { color: var(--gt-red-ink); }
-.jr-foot #jr-reset:hover { border-color: var(--gt-red); }
-.jr-foot #jr-close {
-  color: var(--gt-ink-on-lit);
-  background: var(--gt-sig);
-  border-color: var(--gt-sig-dk);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.45),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.3),
-    var(--gt-bloom-sm);
-}
-.jr-foot #jr-close:hover { filter: brightness(1.12); }
-
-/* ---- the evening show's slots (built by js/modes/world/concert.js) ---- */
-#show-panel {
-  position: absolute;
-  left: 50%; bottom: 24px;
-  transform: translateX(-50%);
-  width: min(560px, 94vw);
-  padding: var(--gt-s-3) var(--gt-s-4) var(--gt-s-4);
-  background: var(--gt-hud);
-  border: 1px solid var(--gt-edge-bezel);
-  border-top: 3px solid var(--gt-sig);
-  border-radius: var(--gt-r-4);
-  box-shadow: var(--gt-e-3);
-  pointer-events: auto;
-}
-.sp-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--gt-s-2); margin-bottom: var(--gt-s-2); }
-.sp-title {
-  font-family: var(--gt-font-ui);
-  font-size: var(--gt-t-xs); font-weight: 700;
-  letter-spacing: var(--gt-track-tag);
-  color: var(--gt-sig-ink);
-}
-.sp-status {
-  font-family: var(--gt-font-ui);
-  font-size: var(--gt-t-xs);
-  letter-spacing: var(--gt-track-label);
-  color: var(--gt-ink-3);
-  font-variant-numeric: tabular-nums;
-}
-.sp-slots { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--gt-s-2); }
-.sp-slot {
-  display: flex; flex-direction: column; align-items: center; gap: 2px;
-  min-width: 0;
-  padding: 6px 4px 8px;
-  font-family: var(--gt-font-ui);
-  color: var(--gt-ink-2);
-  background: var(--gt-pl-1);
-  border: 1px solid var(--gt-edge-bezel);
-  border-radius: var(--gt-r-3);
-  cursor: pointer;
-  transition: border-color var(--gt-d-2) var(--gt-ease-soft);
-}
-.sp-slot img { width: 52px; height: 52px; object-fit: contain; }
-.sp-slot b {
-  max-width: 100%;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font-size: var(--gt-t-xs);
-  letter-spacing: var(--gt-track-label);
-  color: var(--gt-ink-1);
-}
-.sp-slot small { font-size: 10px; letter-spacing: var(--gt-track-label); color: var(--gt-ink-3); }
-.sp-slot:hover { border-color: var(--gt-sig); }
-.sp-slot.sel { border-color: var(--gt-sig-2); box-shadow: 0 0 0 1px var(--gt-sig-2), var(--gt-bloom-sm); }
-.sp-slot:disabled { opacity: 0.6; cursor: default; }
-.sp-picker {
-  display: flex; flex-wrap: wrap; gap: var(--gt-s-1);
-  max-height: 124px; overflow-y: auto;
-  margin-top: var(--gt-s-2); padding-top: var(--gt-s-2);
-  border-top: 1px solid var(--gt-edge-hair);
-}
-.sp-pick {
-  width: 48px; height: 48px;
-  padding: 2px;
-  background: var(--gt-pl-1);
-  border: 1px solid var(--gt-edge-bezel);
-  border-radius: var(--gt-r-2);
-  cursor: pointer;
-}
-.sp-pick img { width: 100%; height: 100%; object-fit: contain; }
-.sp-pick.on { border-color: var(--gt-sig); }
-.sp-pick:hover { border-color: var(--gt-sig-2); }
-.sp-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--gt-s-2); margin-top: var(--gt-s-3); }
-.sp-hint { font-size: var(--gt-t-xs); color: var(--gt-ink-3); }
-.sp-leave {
-  flex: 0 0 auto;
-  padding: 8px 14px;
-  font-family: var(--gt-font-ui);
-  font-size: var(--gt-t-xs); font-weight: 600;
-  letter-spacing: var(--gt-track-btn);
-  color: var(--gt-ink-2);
-  background: linear-gradient(180deg, var(--gt-pl-2), var(--gt-pl-1));
-  border: 1px solid var(--gt-edge-bezel);
-  border-radius: var(--gt-r-2);
-  cursor: pointer;
-}
-.sp-leave:hover { color: var(--gt-ink-1); border-color: var(--gt-sig); }
-/* A landscape phone (390 px tall): the full panel hid the very performers it
-   manages and ran into the joystick, so it shrinks to a strip between the
-   thumbs and keeps the stage in view above it. */
-@media (max-height: 480px) {
-  #show-panel { bottom: 10px; width: min(460px, 58vw); padding: 6px 10px 8px; }
-  .sp-head { margin-bottom: 4px; }
-  .sp-slot { padding: 3px 2px 4px; }
-  .sp-slot img { width: 30px; height: 30px; }
-  .sp-slot small, .sp-hint { display: none; }
-  .sp-foot { justify-content: flex-end; margin-top: 6px; }
-  .sp-picker { max-height: 92px; }
-}
-
-/* Focus for the controls above. Equal or higher specificity than their own
-   rules and later in the file, so the ring wins over their elevation. */
-#btn-journal:focus-visible,
-.jr-foot button:focus-visible,
-.jr-list li:focus-visible,
-#show-panel button:focus-visible {
-  outline: none;
-  box-shadow: var(--gt-focus-ring);
-}
-@media (pointer: coarse) {
-  #btn-journal { width: 44px; height: 44px; }
-  .jr-foot button, .sp-leave { min-height: 44px; }
-  .sp-pick { width: 52px; height: 52px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  #card-pop { animation: none; }
-}
-
-/* ================= BATTLE ================= */
-
-#battle {
-  position: absolute;
-  left: 50%; bottom: 30px;
-  transform: translateX(-50%);
-  width: min(520px, 94vw);
-  padding: var(--gt-s-4) var(--gt-s-5) var(--gt-s-6);
-  background: var(--gt-hud);
-  border: 1px solid var(--gt-edge-bezel);
-  border-radius: var(--gt-r-4);
-  pointer-events: auto;
-  text-align: center;
-  box-shadow: var(--gt-e-3);
-}
-#battle-head { display: flex; align-items: center; gap: var(--gt-s-2); margin-bottom: var(--gt-s-2); }
-#battle-title {
-  font-family: var(--gt-font-ui);
-  font-size: var(--gt-t-xs); font-weight: 700;
-  letter-spacing: var(--gt-track-tag);
-  color: var(--gt-sig-ink);
-}
-#battle-score {
-  font-family: var(--gt-font-ui);
-  font-size: var(--gt-t-md); font-weight: 700;
-  color: var(--gt-sig-2-ink);
-}
-#battle-msg {
-  font-family: var(--gt-font-ui);
-  font-size: var(--gt-t-sm);
-  color: var(--gt-ink-3);
-  letter-spacing: var(--gt-track-label);
-  min-height: 20px; margin-bottom: var(--gt-s-3);
-}
-#battle-pads { display: flex; gap: var(--gt-s-3); justify-content: center; }
-.pad {
-  position: relative;
-  width: 74px; height: 74px;
-  border-radius: var(--gt-r-4);
-  border: 2px solid var(--gt-edge-bezel);
-  background: var(--gt-pl-1);
-  box-shadow: var(--gt-e-1);
-  display: flex; align-items: center; justify-content: center;
-  cursor: pointer;
-  transition: background var(--gt-d-1) var(--gt-ease-soft),
-              border-color var(--gt-d-1) var(--gt-ease-soft),
-              transform 60ms var(--gt-ease-snap);
-}
-.pad span { font-family: var(--gt-font-ui); font-size: var(--gt-t-lg); font-weight: 700; color: var(--gt-ink-2); }
-.pad.hit { transform: scale(0.92); background: var(--gt-sig); border-color: var(--gt-sig-dk); }
-.pad.hit span { color: var(--gt-ink-on-lit); }
-.pad .ring {
-  position: absolute; inset: -2px;
-  border: 3px solid var(--gt-sig-2);
-  border-radius: calc(var(--gt-r-4) + 2px);
-  pointer-events: none;
-  box-shadow: 0 0 18px -2px var(--gt-sig-2);
-}
-.pad-feedback {
-  position: absolute;
-  left: 50%; top: -26px;
-  transform: translateX(-50%);
-  font-family: var(--gt-font-ui);
-  font-size: var(--gt-t-sm); font-weight: 700; letter-spacing: var(--gt-track-label);
-  animation: feedback-float 600ms var(--gt-ease-out) forwards;
-  pointer-events: none;
-  white-space: nowrap;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
-}
-@keyframes feedback-float {
-  0%   { opacity: 1; top: -20px; }
-  100% { opacity: 0; top: -46px; }
-}
-
-/* Pressed on the way DOWN (pointerdown), so no double-tap zoom and no grey
-   flash may get in the way of a fast tap. */
-.pad { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-/* The opponent's call: the pad lights gold as its note sounds. */
-.pad.call {
-  background: var(--gt-sig-2);
-  border-color: var(--gt-gold-dk);
-  box-shadow: var(--gt-e-1), 0 0 22px -4px var(--gt-sig-2);
-}
-.pad.call span { color: var(--gt-ink-on-lit); }
-#battle-msg.count { font-size: var(--gt-t-lg); font-weight: 700; color: var(--gt-sig-2-ink); }
-#battle-score { margin-left: auto; }
-#battle-quit {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 30px; height: 30px;
-  padding: 0;
-  color: var(--gt-ink-3);
-  background: transparent;
-  border: 1px solid var(--gt-edge-bezel);
-  border-radius: var(--gt-r-pill);
-  cursor: pointer;
-}
-#battle-quit .gi { width: 1em; height: 1em; vertical-align: 0; }
-#battle-quit:hover { color: var(--gt-ink-1); border-color: var(--gt-red); }
-#battle-quit:focus-visible { outline: none; box-shadow: var(--gt-focus-ring); }
-/* accuracy so far; the notch is what this tier needs to win */
-#battle-meter {
-  position: relative;
-  max-width: 340px; height: 6px;
-  margin: 0 auto var(--gt-s-2);
-  background: var(--gt-pl-1);
-  border: 1px solid var(--gt-edge-hair);
-  border-radius: var(--gt-r-pill);
-}
-#battle-bar-fill {
-  width: 0; height: 100%;
-  border-radius: inherit;
-  background: var(--gt-sig);
-  transition: width 120ms linear;
-}
-#battle-bar-fill.winning { background: var(--gt-green); }
-#battle-bar-mark {
-  position: absolute;
-  top: -4px; bottom: -4px;
-  width: 2px; margin-left: -1px;
-  background: var(--gt-sig-2);
-  border-radius: 1px;
-}
-#battle-combo {
-  min-height: 16px;
-  margin-bottom: var(--gt-s-2);
-  font-family: var(--gt-font-ui);
-  font-size: var(--gt-t-xs); font-weight: 700;
-  letter-spacing: var(--gt-track-label);
-  color: var(--gt-sig-2-ink);
-  font-variant-numeric: tabular-nums;
-}
-@media (pointer: coarse) {
-  #battle-quit { width: 44px; height: 44px; }
-}
 
 /* ================= GOD HUD ================= */
 
@@ -2762,7 +2118,6 @@ html, body {
 @media (max-width: 640px) {
   .card { width: 58px; }
   .card img { height: 58px; }
-  .pad { width: 58px; height: 58px; }
   .mc-desc { min-height: 0; }
 }
 /* Laptops (1366px): the 20-card roster ran 1384px wide in a 1309px box, so the
@@ -2794,7 +2149,7 @@ html, body {
 @media (pointer: coarse) {
   #topbar button, #quality-select button,
   #phase-select button, #cam-select button, #kit-select button,
-  #dlg-buttons button, #help-close, #wars-restart,
+  #help-close, #wars-restart,
   #pause-buttons button, #pause-quality button,
   #pause-mute, #gl-reload {
     min-width: 44px;
@@ -2832,9 +2187,6 @@ html, body {
 #roster .card:focus-visible,
 #god-toolbar .gt:focus-visible,
 #wars-toolbar .gt:focus-visible,
-#touch-buttons button:focus-visible,
-#dlg-buttons button:focus-visible,
-#battle .pad:focus-visible,
 #wars-restart:focus-visible,
 #help-close:focus-visible,
 #pause-buttons button:focus-visible,
@@ -2851,7 +2203,6 @@ html, body {
 #pause-mute.active:focus-visible,
 #phase-select button.active:focus-visible,
 #kit-select button.active:focus-visible,
-#dlg-buttons #dlg-accept:focus-visible,
 #pause-buttons #pause-resume:focus-visible {
   box-shadow: var(--gt-focus-ring);
 }
@@ -2871,7 +2222,6 @@ html, body {
 #gl-reload:focus-visible,
 #help-close:focus-visible,
 #wars-restart:focus-visible,
-#dlg-buttons #dlg-accept:focus-visible,
 #pause-buttons #pause-resume:focus-visible,
 #quality-select button.active:focus-visible,
 #pause-quality button.active:focus-visible,
@@ -2915,11 +2265,9 @@ body.pad-nav #enter-btn:focus {
   .mode-card:hover, .card:hover, .gt:hover, .gt:active,
   #wars-restart:hover, #wars-restart:active,
   #help-close:hover, #help-close:active,
-  #gl-reload:hover, #gl-reload:active,
-  #dlg-buttons #dlg-accept:hover { transform: none; }
+  #gl-reload:hover, #gl-reload:active { transform: none; }
   #enter-btn { animation: none; }
   /* a still, half-lit bar still says "working" */
   .ml-sweep { animation: none; width: 100%; opacity: 0.55; }
   #bonus-banner { animation: none; transform: translateX(-50%); opacity: 1; }
-  .pad.hit { transform: none; }
 }
