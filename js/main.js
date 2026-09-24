@@ -177,14 +177,20 @@ async function boot() {
   setLoad(0.15, 'building the sprunkiverse…');
   await new Promise((r) => setTimeout(r, 30));
 
-  // optional custom loop kits (user audio dropped into assets/loops). The kits
-  // never ship to the public site, so the public hosts skip the lookup instead
-  // of logging a 404 on every boot; localhost and LAN addresses still get them.
-  if (!PUBLIC_HOST) {
+  // STUDIO's loop kits. assets/kits holds the public ones (music made for the
+  // game, shipped with it) and loads on every host. assets/loops holds the
+  // owner's private kits: they never ship to the public site, so the public
+  // hosts skip that lookup instead of logging a 404 on every boot; localhost
+  // and LAN addresses still get them.
+  ui.kits = [];
+  for (const url of ['assets/kits/kits.json', ...(PUBLIC_HOST ? [] : ['assets/loops/kits.json'])]) {
     try {
-      const resp = await fetch('assets/loops/kits.json');
-      if (resp.ok) ui.kits = (await resp.json()).kits ?? [];
-    } catch { /* no kits — classic only */ }
+      const resp = await fetch(url);
+      if (!resp.ok) continue;
+      for (const k of (await resp.json()).kits ?? []) {
+        if (!ui.kits.some((p) => p.id === k.id)) ui.kits.push(k);
+      }
+    } catch { /* no kits here — the cast kits still play */ }
   }
 
   setLoad(0.3, 'painting portraits…');
@@ -555,6 +561,7 @@ function pauseGame() {
   paused = true;
   audio.pause();
   persistMode();
+  hideCredits();
   $('help-panel').classList.add('hidden');
   $('pause-sub').textContent = MODE_TITLE[currentName] ?? '';
   // a mode may name its own restart (wars: which scenario and difficulty)
@@ -633,12 +640,55 @@ addEventListener('popstate', () => {
     if (armPending) { armPending = false; if (currentMode) armBack(); }
     return;
   }
+  if (creditsEntry) { creditsEntry = false; hideCredits({ popped: true }); return; }
   if (!backArmed || !currentMode) return;
   backArmed = false;
   if (paused) { showMenu(); return; }
   pauseGame();
   armBack();
 });
+
+// ---------------- credits ----------------
+// From the menu's credit line and the help panel. The surface it was opened
+// from goes inert until BACK, ESC, a pad's B or a tap outside the card, and
+// focus goes back to the button that opened it. At the menu there is no back
+// trap, so the panel pushes its own history entry: Android back closes it
+// instead of leaving the app.
+
+let creditsFrom = null;
+let creditsEntry = false;
+const creditsOpen = () => !$('credits-panel').classList.contains('hidden');
+
+function showCredits() {
+  if (creditsOpen()) return;
+  creditsFrom = document.activeElement;
+  $('menu').inert = true;
+  $('hud').inert = true;
+  $('credits-panel').classList.remove('hidden');
+  $('credits-card').scrollTop = 0;
+  $('credits-close').focus();
+  if (!currentMode && !backSuppress) {
+    try { history.pushState({ sprunki: 'credits' }, ''); creditsEntry = true; } catch { /* sandboxed: BACK only */ }
+  }
+}
+
+function hideCredits({ popped = false } = {}) {
+  if (!creditsOpen()) return;
+  $('credits-panel').classList.add('hidden');
+  $('menu').inert = false;
+  $('hud').inert = false;
+  if (creditsEntry) {
+    creditsEntry = false;
+    if (!popped) { backSuppress = true; history.back(); }
+  }
+  creditsFrom?.focus?.({ preventScroll: true });
+  creditsFrom = null;
+}
+
+$('menu-credits').onclick = showCredits;
+$('help-credits').onclick = showCredits;
+$('credits-close').onclick = () => hideCredits();
+$('credits-panel').onclick = (e) => { if (e.target === e.currentTarget) hideCredits(); };
 
 // a mix link pasted while the menu is up; inside STUDIO the mixer reads it
 addEventListener('hashchange', () => {
@@ -720,6 +770,7 @@ function padSurface() {
   if (glLost) return null;
   if (!booted) return $('enter-btn').classList.contains('hidden') ? null : 'title';
   if (loading) return null;
+  if (creditsOpen()) return 'credits';
   if (!$('help-panel').classList.contains('hidden')) return 'help';
   if (paused) return 'pause';
   if (!currentMode) return 'menu';
@@ -728,8 +779,9 @@ function padSurface() {
 
 function padItems(surface) {
   if (surface === 'title') return [$('enter-btn')];
-  if (surface === 'help') return [$('help-close')];
-  if (surface === 'menu') return cards;
+  if (surface === 'credits') return [...$('credits-card').querySelectorAll('a, button')];
+  if (surface === 'help') return [$('help-close'), $('help-credits')];
+  if (surface === 'menu') return [...cards, $('menu-credits')];
   return [...document.querySelectorAll('#pause-card button, #pause-card input')].filter(visible);
 }
 
@@ -803,12 +855,13 @@ function padUI(dt) {
     // a pad press is not a user activation for the autoplay policy: the title
     // is entered like ?autostart, and the first touch or key wakes the sound
     if (surface === 'title') enter({ gesture: false });
-    else if (surface === 'help') items[0]?.click();
+    else if (surface === 'help') (el ?? items[0])?.click();
     else if (el) { if (el.type !== 'range') el.click(); }
     else if (items[0]) padFocus(items[0]);
   }
   if (pad.pressed(PAD.B)) {
-    if (surface === 'help') $('help-panel').classList.add('hidden');
+    if (surface === 'credits') hideCredits();
+    else if (surface === 'help') $('help-panel').classList.add('hidden');
     else if (surface === 'pause') resumeGame();
   }
 }
@@ -821,6 +874,7 @@ addEventListener('keydown', (e) => {
   // key as well as code: some virtual keyboards and remote-input tools send
   // events without a physical code
   if (e.code === 'Escape' || e.key === 'Escape') {
+    if (creditsOpen()) { hideCredits(); return; }
     if (!$('help-panel').classList.contains('hidden')) { $('help-panel').classList.add('hidden'); return; }
     if (paused) { resumeGame(); return; }
     // a mode may claim Escape for its own cancel (wars: placement); this
@@ -836,8 +890,9 @@ addEventListener('keydown', (e) => {
     setMuted(!settings.muted, { announce: true });
   }
   // the modes bind their keys after this listener, so a paused mode gets
-  // none of them (the mixer's 1–0 and P, the god's T and H, would still act)
-  if (paused) e.stopImmediatePropagation();
+  // none of them (the mixer's 1–0 and P, the god's T and H, would still act);
+  // nor does one behind the credits
+  if (paused || creditsOpen()) e.stopImmediatePropagation();
 });
 
 // ---------------- rendering policy ----------------

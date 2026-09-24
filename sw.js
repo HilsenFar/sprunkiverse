@@ -63,6 +63,7 @@ const SHELL = [
   './assets/voice/jason_smite.mp3',
   './assets/sprunki/sprites.json',
   './assets/sprunki/sounds/sounds.json',
+  './assets/kits/kits.json',   // STUDIO's public loop kits; their mp3s go in the bulk below
   './assets/icons/icon-180.png',
   './assets/icons/icon-192.png',
   './assets/icons/icon-512.png',
@@ -72,8 +73,8 @@ const SHELL = [
 // imports or references; run it before each deploy.
 
 // best-effort bulk (install succeeds even if some fail): the three.js modules
-// the import map pulls, plus every sprite/sound the manifests list — this is
-// what makes the installed app fully playable offline
+// the import map pulls, plus every sprite/sound/kit loop the manifests list —
+// this is what makes the installed app fully playable offline
 const CDN = [
   'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js',
   'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/controls/OrbitControls.js',
@@ -119,6 +120,7 @@ self.addEventListener('install', (e) => {
     };
     try { collect(await (await cache.match('./assets/sprunki/sprites.json')).json()); } catch {}
     try { collect(await (await cache.match('./assets/sprunki/sounds/sounds.json')).json()); } catch {}
+    try { collect(await (await cache.match('./assets/kits/kits.json')).json()); } catch {}
     await Promise.allSettled(bulk.map(async (u) => {
       if (await cache.match(u)) return;
       const res = await fetch(u);

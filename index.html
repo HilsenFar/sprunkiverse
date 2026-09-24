@@ -126,7 +126,31 @@
   </div>
   <!-- The title's credit fades with the title; this one stays for the whole
        session. CC BY-SA asks for the licence URI, not just its name. -->
-  <p class="menu-credit">Fan-made homage to Incredibox / Sprunki &middot; Sprunki characters &amp; sounds by NyankoBfLol (Scratch) &middot; <a href="https://creativecommons.org/licenses/by-sa/2.0/" target="_blank" rel="noopener">CC BY-SA 2.0</a></p>
+  <p class="menu-credit">Fan-made homage to Incredibox / Sprunki &middot; Sprunki characters &amp; sounds by NyankoBfLol (Scratch) &middot; <a href="https://creativecommons.org/licenses/by-sa/2.0/" target="_blank" rel="noopener">CC BY-SA 2.0</a> <button id="menu-credits" class="credits-btn" type="button" aria-haspopup="dialog">CREDITS</button></p>
+</div>
+
+<!-- ============ CREDITS ============ -->
+<!-- Opened from the menu's credit line and from the help panel; it sits over
+     both (#hud and #menu go inert while it is up). main.js closes it on BACK,
+     ESC, a pad's B, Android back or a tap outside the card. -->
+<div id="credits-panel" class="hidden">
+  <div id="credits-card" role="dialog" aria-modal="true" aria-labelledby="credits-title">
+    <h2 id="credits-title">CREDITS</h2>
+    <dl class="credits-list">
+      <dt>Sprunki characters &amp; original sounds</dt>
+      <dd>NyankoBfLol (Scratch), licensed <a href="https://creativecommons.org/licenses/by-sa/2.0/" target="_blank" rel="noopener">CC BY-SA 2.0</a></dd>
+      <dt>Music &middot; HARD LAB kit</dt>
+      <dd>HilsenFar, made with ElevenLabs Music</dd>
+      <dt>Game</dt>
+      <dd>Jason's Sprunkiverse / GITATO</dd>
+      <dt>3D engine</dt>
+      <dd>three.js (MIT License)</dd>
+      <dt>Fonts</dt>
+      <dd>Orbitron, Chakra Petch and Barlow (SIL Open Font License 1.1)</dd>
+    </dl>
+    <p class="credits-note">A fan game. Not affiliated with or endorsed by Incredibox or So Far So Good.</p>
+    <button id="credits-close" type="button">BACK</button>
+  </div>
 </div>
 
 <!-- ============ SHARED HUD ============ -->
@@ -240,7 +264,7 @@
     <h2 id="help-title">HOW TO PLAY</h2>
     <ul id="help-list"></ul>
     <button id="help-close" type="button">GOT IT</button>
-    <p class="help-credit">Sprunki characters &amp; sounds by NyankoBfLol (Scratch) &middot; <a href="https://creativecommons.org/licenses/by-sa/2.0/" target="_blank" rel="noopener">CC BY-SA 2.0</a></p>
+    <p class="help-credit">Sprunki characters &amp; sounds by NyankoBfLol (Scratch) &middot; <a href="https://creativecommons.org/licenses/by-sa/2.0/" target="_blank" rel="noopener">CC BY-SA 2.0</a> <button id="help-credits" class="credits-btn" type="button" aria-haspopup="dialog">CREDITS</button></p>
   </div>
 
   <!-- ===== PAUSE ===== -->

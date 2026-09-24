@@ -190,14 +190,14 @@ html, body {
 }
 /* The licence links in the three credit lines. ink-2 + underline: a link must
    not be told apart by colour alone, and ink-3 is already the caption tone. */
-.credit a, .menu-credit a, .help-credit a {
+.credit a, .menu-credit a, .help-credit a, .credits-list a {
   color: var(--gt-ink-2);
   text-decoration: underline;
   text-decoration-color: var(--gt-edge-lip);
   text-underline-offset: 2px;
   border-radius: var(--gt-r-1);
 }
-.credit a:hover, .menu-credit a:hover, .help-credit a:hover {
+.credit a:hover, .menu-credit a:hover, .help-credit a:hover, .credits-list a:hover {
   color: var(--gt-ink-1);
   text-decoration-color: currentColor;
 }
@@ -1853,8 +1853,8 @@ html, body {
   line-height: var(--gt-lh-body);
   color: var(--gt-ink-3);
 }
-/* GOT IT and the graphics-reset RELOAD are the same lit primary. */
-#help-close, #gl-reload {
+/* GOT IT, the graphics-reset RELOAD and the credits' BACK are the same lit primary. */
+#help-close, #gl-reload, #credits-close {
   margin-top: var(--gt-s-4);
   width: 100%;
   padding: 12px;
@@ -1875,8 +1875,82 @@ html, body {
   transition: filter var(--gt-d-2) var(--gt-ease-out),
               transform var(--gt-d-1) var(--gt-ease-snap);
 }
-#help-close:hover, #gl-reload:hover   { filter: brightness(1.12); transform: translateY(-1px); }
-#help-close:active, #gl-reload:active { filter: brightness(0.94); transform: translateY(1px); }
+#help-close:hover, #gl-reload:hover, #credits-close:hover    { filter: brightness(1.12); transform: translateY(-1px); }
+#help-close:active, #gl-reload:active, #credits-close:active { filter: brightness(0.94); transform: translateY(1px); }
+
+/* ================= CREDITS =================
+   The pause card's plate over a dim that covers whatever it was opened from
+   (the menu or a mode's help panel). The CREDITS buttons ride at the end of
+   the menu's and the help panel's licence lines as small plates. */
+#credits-panel {
+  position: fixed; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  padding:
+    max(var(--gt-s-4), env(safe-area-inset-top, 0px))
+    max(var(--gt-s-4), env(safe-area-inset-right, 0px))
+    max(var(--gt-s-4), env(safe-area-inset-bottom, 0px))
+    max(var(--gt-s-4), env(safe-area-inset-left, 0px));
+  background: rgba(5, 6, 13, 0.72);
+  pointer-events: auto;
+  z-index: 42;   /* over #menu and the pause backdrop (40), under the loading plate (44) and toasts (45) */
+}
+#credits-card {
+  width: min(460px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: var(--gt-s-6);
+  background: var(--gt-hud);
+  border: 1px solid var(--gt-edge-bezel);
+  border-radius: var(--gt-r-4);
+  box-shadow: var(--gt-e-4);
+}
+#credits-card h2 {
+  text-align: center;
+  font-family: var(--gt-font-ui);
+  font-size: var(--gt-t-xl); font-weight: 700;
+  letter-spacing: var(--gt-track-head);
+  line-height: var(--gt-lh-head);
+  color: var(--gt-ink-1);
+}
+.credits-list { margin-top: var(--gt-s-3); }
+.credits-list dt {
+  margin-top: var(--gt-s-4);
+  font-family: var(--gt-font-ui);
+  font-size: var(--gt-t-xs); font-weight: 600;
+  letter-spacing: var(--gt-track-label);
+  text-transform: uppercase;
+  color: var(--gt-sig-ink);
+}
+.credits-list dd {
+  margin: 2px 0 0;
+  font-size: var(--gt-t-sm);
+  line-height: var(--gt-lh-body);
+  color: var(--gt-ink-1);
+}
+.credits-note {
+  margin-top: var(--gt-s-5);
+  text-align: center;
+  font-size: var(--gt-t-xs);
+  line-height: var(--gt-lh-body);
+  color: var(--gt-ink-3);
+}
+.credits-btn {
+  margin-left: var(--gt-s-1);
+  padding: 3px 10px;
+  font-family: var(--gt-font-ui);
+  font-size: var(--gt-t-xs); font-weight: 700;
+  letter-spacing: var(--gt-track-btn);
+  color: var(--gt-ink-2);
+  background: linear-gradient(180deg, var(--gt-pl-2), var(--gt-pl-1));
+  border: 1px solid var(--gt-edge-bezel);
+  border-radius: var(--gt-r-2);
+  box-shadow: var(--gt-e-1);
+  cursor: pointer;
+  text-shadow: none;
+  transition: color var(--gt-d-2) var(--gt-ease-soft),
+              border-color var(--gt-d-2) var(--gt-ease-soft);
+}
+.credits-btn:hover { color: var(--gt-ink-1); border-color: var(--gt-edge-lip); }
 
 /* ================= PAUSE =================
    ESC / pad Start / Android back. The card is the help panel's plate; the
@@ -2151,7 +2225,7 @@ html, body {
   #phase-select button, #cam-select button, #kit-select button,
   #help-close, #wars-restart,
   #pause-buttons button, #pause-quality button,
-  #pause-mute, #gl-reload {
+  #pause-mute, #gl-reload, #credits-close, .credits-btn {
     min-width: 44px;
     min-height: 44px;
   }
@@ -2180,6 +2254,8 @@ html, body {
 .credit a:focus-visible,
 .menu-credit a:focus-visible,
 .help-credit a:focus-visible,
+.credits-list a:focus-visible,
+.credits-btn:focus-visible,
 #topbar button:focus-visible,
 #quality-select button:focus-visible,
 #phase-select button:focus-visible,
@@ -2189,6 +2265,7 @@ html, body {
 #wars-toolbar .gt:focus-visible,
 #wars-restart:focus-visible,
 #help-close:focus-visible,
+#credits-close:focus-visible,
 #pause-buttons button:focus-visible,
 #pause-quality button:focus-visible,
 .mode-card:focus-visible,
@@ -2221,6 +2298,7 @@ html, body {
 #reload-btn:focus-visible,
 #gl-reload:focus-visible,
 #help-close:focus-visible,
+#credits-close:focus-visible,
 #wars-restart:focus-visible,
 #pause-buttons #pause-resume:focus-visible,
 #quality-select button.active:focus-visible,
@@ -2244,6 +2322,9 @@ body.pad-nav #pause-buttons button:focus,
 body.pad-nav #pause-options button:focus,
 body.pad-nav #pause-volume input:focus,
 body.pad-nav #help-close:focus,
+body.pad-nav #credits-close:focus,
+body.pad-nav .credits-btn:focus,
+body.pad-nav .credits-list a:focus,
 body.pad-nav #enter-btn:focus {
   outline: none;
   box-shadow: var(--gt-focus-ring);
@@ -2252,6 +2333,7 @@ body.pad-nav .mode-card:focus::before { opacity: 1; }
 body.pad-nav #pause-buttons #pause-resume:focus,
 body.pad-nav #pause-options button.active:focus,
 body.pad-nav #help-close:focus,
+body.pad-nav #credits-close:focus,
 body.pad-nav #enter-btn:focus {
   box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 4px #07090C;
 }
@@ -2265,6 +2347,7 @@ body.pad-nav #enter-btn:focus {
   .mode-card:hover, .card:hover, .gt:hover, .gt:active,
   #wars-restart:hover, #wars-restart:active,
   #help-close:hover, #help-close:active,
+  #credits-close:hover, #credits-close:active,
   #gl-reload:hover, #gl-reload:active { transform: none; }
   #enter-btn { animation: none; }
   /* a still, half-lit bar still says "working" */

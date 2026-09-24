@@ -1,0 +1,29 @@
+{
+  "kits": [
+    {
+      "id": "hardlab150",
+      "name": "HARD LAB",
+      "bpm": 150,
+      "exact": true,
+      "credit": "HilsenFar (made with ElevenLabs Music)",
+      "loops": [
+        { "file": "assets/kits/hardlab150/impulse_kit.mp3", "name": "IMPULSE KIT", "cat": "beat", "bars": 2, "info": { "sr": 44100, "ch": 2, "frames": 150336, "delay": 1105, "pre": 4608 } },
+        { "file": "assets/kits/hardlab150/sub_rumble.mp3", "name": "SUB RUMBLE", "cat": "beat", "bars": 4, "info": { "sr": 48000, "ch": 2, "frames": 316416, "delay": 1105, "pre": 4608 } },
+        { "file": "assets/kits/hardlab150/rumble_beat.mp3", "name": "RUMBLE BEAT", "cat": "beat", "bars": 4, "info": { "sr": 48000, "ch": 2, "frames": 316416, "delay": 1105, "pre": 4608 } },
+        { "file": "assets/kits/hardlab150/stab_groove.mp3", "name": "STAB GROOVE", "cat": "beat", "bars": 4, "info": { "sr": 48000, "ch": 2, "frames": 316416, "delay": 1105, "pre": 4608 } },
+        { "file": "assets/kits/hardlab150/offbeat_kick.mp3", "name": "OFFBEAT KICK", "cat": "beat", "bars": 4, "info": { "sr": 44100, "ch": 2, "frames": 291456, "delay": 1105, "pre": 4608 } },
+        { "file": "assets/kits/hardlab150/rolling_bass.mp3", "name": "ROLLING BASS", "cat": "bass", "bars": 4, "info": { "sr": 48000, "ch": 2, "frames": 316416, "delay": 1105, "pre": 4608 } },
+        { "file": "assets/kits/hardlab150/impulse_bass.mp3", "name": "IMPULSE BASS", "cat": "bass", "bars": 2, "info": { "sr": 44100, "ch": 2, "frames": 150336, "delay": 1105, "pre": 4608 } },
+        { "file": "assets/kits/hardlab150/bassline_44.mp3", "name": "BASSLINE 44", "cat": "bass", "bars": 4, "info": { "sr": 44100, "ch": 2, "frames": 291456, "delay": 1105, "pre": 4608 } },
+        { "file": "assets/kits/hardlab150/psy_bass.mp3", "name": "PSY BASS", "cat": "bass", "bars": 2, "info": { "sr": 44100, "ch": 2, "frames": 150336, "delay": 1105, "pre": 4608 } },
+        { "file": "assets/kits/hardlab150/pulse_synth.mp3", "name": "PULSE SYNTH", "cat": "melody", "bars": 4, "info": { "sr": 48000, "ch": 2, "frames": 316416, "delay": 1105, "pre": 4608 } },
+        { "file": "assets/kits/hardlab150/drama.mp3", "name": "DRAMA", "cat": "melody", "bars": 4, "info": { "sr": 44100, "ch": 2, "frames": 291456, "delay": 1105, "pre": 4608 } },
+        { "file": "assets/kits/hardlab150/bangatjylus.mp3", "name": "BANGATJYLUS", "cat": "voice", "bars": 2, "info": { "sr": 44100, "ch": 2, "frames": 150336, "delay": 1105, "pre": 4608 } },
+        { "file": "assets/kits/hardlab150/banga_chant.mp3", "name": "BANGA CHANT", "cat": "voice", "bars": 2, "info": { "sr": 44100, "ch": 2, "frames": 150336, "delay": 1105, "pre": 4608 } },
+        { "file": "assets/kits/hardlab150/vox_teeth.mp3", "name": "VOX TEETH", "cat": "voice", "bars": 2, "info": { "sr": 44100, "ch": 2, "frames": 150336, "delay": 1105, "pre": 4608 } },
+        { "file": "assets/kits/hardlab150/pulse_build.mp3", "name": "PULSE BUILD", "cat": "fx", "bars": 4, "info": { "sr": 48000, "ch": 2, "frames": 316416, "delay": 1105, "pre": 4608 } },
+        { "file": "assets/kits/hardlab150/tryne.mp3", "name": "TRYNE", "cat": "fx", "bars": 2, "info": { "sr": 44100, "ch": 2, "frames": 150336, "delay": 1105, "pre": 4608 } }
+      ]
+    }
+  ]
+}

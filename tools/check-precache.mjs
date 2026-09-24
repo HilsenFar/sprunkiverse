@@ -14,7 +14,8 @@
 //    · code (html/css/js/json/fonts/manifest) must be in SHELL,
 //    · CDN modules must be in CDN,
 //    · media may be in SHELL, CDN, or collected at install from
-//      sprites.json / sounds.json (the service worker's own collect()).
+//      sprites.json / sounds.json / assets/kits/kits.json (the service
+//      worker's own collect()).
 //  It also fails on a SHELL entry that does not exist on disk (the install
 //  would reject and the old version would keep serving), and on any list entry
 //  under assets/loops/ (the owner's private kits never ship).
@@ -242,9 +243,9 @@ const cdnRemote = new Set(lists.CDN.filter(isRemote));
 for (const m of entryModules) await crawlModule(m, 'index.html');
 
 // the service worker's install-time collect(): every .svg/.png/.mp3 string in
-// the two manifests goes into the bulk cache
+// the three manifests goes into the bulk cache
 const collected = new Set();
-for (const manifest of ['assets/sprunki/sprites.json', 'assets/sprunki/sounds/sounds.json']) {
+for (const manifest of ['assets/sprunki/sprites.json', 'assets/sprunki/sounds/sounds.json', 'assets/kits/kits.json']) {
   if (!exists(manifest)) continue;
   (function walk(node) {
     if (typeof node === 'string') { if (/\.(svg|png|mp3)$/.test(node)) collected.add(normLocal(node)); }

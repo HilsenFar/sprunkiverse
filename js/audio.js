@@ -760,6 +760,14 @@ function gridLoop(ctx, raw, skip, L) {
   return out;
 }
 
+// The encoder priming to skip in a decoded MP3 whose tools/sound-info.mjs-style
+// `info` gives { frames, delay }: a decoder that honours the gapless header
+// hands back exactly `frames` samples (Chrome does); one that does not is
+// `delay` samples longer.
+function primingSkip(raw, info) {
+  return info.frames && info.delay && raw.length >= info.frames + info.delay - 64 ? info.delay : 0;
+}
+
 /** 16-bit PCM WAV from Float32 channels. */
 function encodeWav(chans, sampleRate) {
   const n = chans[0].length, nc = chans.length;
@@ -1799,14 +1807,16 @@ export class AudioEngine {
   // stretch. Decode at the file's own rate (no resampling), drop the
   // encoder priming if the browser kept it, copy exact whole bars.
   async _conformExact(ab, info, bpm, bars) {
-    const sr = info.sr ?? this.ctx.sampleRate;
+    const raw = await this._decodeAt(ab, info.sr);
+    return gridLoop(this.ctx, raw, primingSkip(raw, info), Math.round(bars * (240 / bpm) * raw.sampleRate));
+  }
+
+  // Decode at a given rate (default: the context's) with a throwaway
+  // offline context, so a file decoded at its own rate is never resampled.
+  async _decodeAt(ab, sr = this.ctx.sampleRate) {
     let dec = this._decoders.get(sr);
     if (!dec) this._decoders.set(sr, dec = new OfflineAudioContext(1, 1, sr));
-    const raw = await dec.decodeAudioData(ab);
-    // a decoder that honours the gapless header hands back exactly `frames`
-    // samples (Chrome does); one that does not is `delay` samples longer
-    const skip = info.frames && info.delay && raw.length >= info.frames + info.delay - 64 ? info.delay : 0;
-    return gridLoop(this.ctx, raw, skip, Math.round(bars * (240 / bpm) * raw.sampleRate));
+    return dec.decodeAudioData(ab);
   }
 
   /** Crossfade every playing classic channel onto a new buffer set, keeping sync & mute state. */
@@ -1957,6 +1967,8 @@ export class AudioEngine {
   //  resampled offline into a perfectly loopable buffer.
   //  ?sound=next: no trim, no stretch — the same bar count, laid
   //  onto the grid at the take's own pitch and tempo.
+  //  A kit marked "exact": true (the public assets/kits ones) is cut
+  //  on the grid already and always plays sample for sample (_exactLoop).
   // ----------------------------------------------------------
 
   /**
@@ -1977,7 +1989,8 @@ export class AudioEngine {
       return [];
     }
     this._stopPhaseJobs();
-    const key = this.soundNext ? `${def.id}:next` : def.id;
+    // an exact kit sounds the same either way; the conformed ones differ under ?sound=next
+    const key = this.soundNext && !def.exact ? `${def.id}:next` : def.id;
     let cached = this._kitCache.get(key);
     if (!cached) {
       const loops = new Map();
@@ -1988,8 +2001,9 @@ export class AudioEngine {
         try {
           const resp = await fetch(L.file);
           if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-          const raw = await this.ctx.decodeAudioData(await resp.arrayBuffer());
-          const buf = await this._conform(raw, def.bpm, L.cat);
+          const buf = def.exact
+            ? await this._exactLoop(await resp.arrayBuffer(), L, def.bpm)
+            : await this._conform(await this.ctx.decodeAudioData(await resp.arrayBuffer()), def.bpm, L.cat);
           if (buf) {
             loops.set(id, buf);
             entries.push({ id, name: L.name, cat: L.cat });
@@ -2008,6 +2022,26 @@ export class AudioEngine {
     this.bpm = def.bpm;
     this.beatDur = 60 / def.bpm;
     return cached.entries;
+  }
+
+  // An "exact" kit loop: whole bars at the kit BPM from its first sample,
+  // with the seam made in the file (the tail that crosses the end is already
+  // folded onto the top). The MP3 carries `info.pre` samples of the loop's own
+  // tail in front and as many of its head behind, so the encoder never sees
+  // the cut and the seam gets no codec edge. Decode at the file's own rate,
+  // skip that context (plus the priming if the browser kept it), copy the
+  // bars: no trim, no stretch, no fold.
+  async _exactLoop(ab, L, bpm) {
+    const info = L.info ?? {};
+    const raw = await this._decodeAt(ab, info.sr);
+    const skip = (info.pre ?? 0) + primingSkip(raw, info);
+    const barN = (240 / bpm) * raw.sampleRate;
+    const n = Math.round((L.bars ?? Math.max(1, Math.round((raw.length - 2 * skip) / barN))) * barN);
+    const out = this.ctx.createBuffer(raw.numberOfChannels, n, raw.sampleRate);
+    for (let c = 0; c < raw.numberOfChannels; c++) {
+      out.copyToChannel(raw.getChannelData(c).subarray(skip, skip + n), c);
+    }
+    return out;
   }
 
   async _conform(raw, bpm, cat = 'beat') {
